@@ -1,10 +1,14 @@
-# Prepare an npm release
+# Publish to npm from GitHub Releases
 
-The installable package is `packages/payload-block-experiments`. The root workspace is a private example app. The package tarball contains the compiled ES modules, TypeScript declarations, admin CSS, README, changelog and MIT license.
+The [Publish to npm workflow](https://github.com/ramsomewhere/payload-block-experiments/actions/workflows/publish.yml) publishes `payload-block-experiments` when a GitHub release is published. The tag supplies the npm version. The workflow sets the plugin version and the example app's workspace dependency in the runner's checkout.
 
-1. Set the same version in the package manifest and the example app’s workspace dependency. Update the changelog and local tarball examples.
-2. Run `yarn install --frozen-lockfile`, `yarn build:plugin`, `yarn typecheck`, `yarn test`, `yarn test:package` and `yarn build`. The clean-consumer test checks the installed package, including its license and public exports. Exercise the [browser, migration and analytics suites](integration.md#run-verification).
-3. Run `yarn pack:plugin` to create the versioned tarball in `artifacts/`. Run `npm publish ./artifacts/payload-block-experiments-<version>.tgz --dry-run` to review what npm would receive.
-4. When the release is approved, sign in to npm as the package maintainer and verify the account with `npm whoami --registry=https://registry.npmjs.org/`. Publish the tested tarball from step 3 with `npm publish ./artifacts/payload-block-experiments-<version>.tgz --access public`.
+1. Merge the changes and update the [changelog](../packages/payload-block-experiments/CHANGELOG.md). Choose a new SemVer version higher than the current npm `latest`.
+2. To rehearse, select **Run workflow** in **Publish to npm**, choose the intended commit's branch and enter the proposed tag. A manual run performs the checks and an npm dry run only.
+3. [Create a release](https://github.com/ramsomewhere/payload-block-experiments/releases/new) targeting the tested commit. Use a tag such as `v0.1.1` for a stable version or `v0.2.0-beta.1` for a prerelease. The leading `v` is optional.
+4. Click **Publish release**. Stable releases use the npm `latest` tag. A prerelease suffix or GitHub's **Set as a pre-release** option selects `next`. Use a distinct version for each publication, including the final stable release.
 
-The **Verify plugin** workflow runs on pull requests and pushes to `main`. It also supports manual runs. Successful runs attach the `payload-block-experiments` tarball for review.
+The workflow runs the [verification suite](../.github/workflows/verify.yml) on the tagged commit. It tests the packed plugin in a clean consumer, checks types, runs unit tests, builds the app, and exercises migrations, browser flows and analytics. A separate job downloads that same tarball, checks the package name and version, and publishes it with provenance through [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+
+The trusted publisher is scoped to `ramsomewhere/payload-block-experiments` and `publish.yml`. Keep the filename in sync with npm's settings. The private example app stays outside the tarball.
+
+Check the [Actions run](https://github.com/ramsomewhere/payload-block-experiments/actions/workflows/publish.yml) and confirm the version with `npm view payload-block-experiments dist-tags`. If a run fails before publication, fix the cause and rerun it for the same commit, or publish a new release for a changed commit. Existing npm versions cannot be overwritten.

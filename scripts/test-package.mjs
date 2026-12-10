@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { packPlugin } from './pack-plugin.mjs'
@@ -56,6 +56,11 @@ try {
     import assert from 'node:assert/strict'
     for (const path of ${JSON.stringify(server)}) assert.ok(Object.keys(await import(path)).length)
   `])
+  if (process.env.KEEP_TESTED_TARBALL === '1') {
+    const destination = new URL('artifacts/', root)
+    mkdirSync(destination, { recursive: true })
+    copyFileSync(tarball, new URL(pkg.name + '-' + pkg.version + '.tgz', destination))
+  }
   console.log('Verified packed files, client boundaries, consumer types and server imports.')
 } finally {
   rmSync(dir, { recursive: true, force: true })

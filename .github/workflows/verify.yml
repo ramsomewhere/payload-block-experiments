@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -38,12 +43,19 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: corepack enable && yarn install --frozen-lockfile
-      - name: Verify generated files and package consumers
+      - name: Verify generated files
         run: |
           yarn generate:importmap
           yarn generate:types
           git diff --exit-code
-          yarn test:package
+      - name: Set the release version in the temporary checkout
+        if: inputs.release_tag
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: node scripts/prepare-release.mjs
+      - name: Verify the packaged plugin and run tests
+        run: |
+          KEEP_TESTED_TARBALL=1 yarn test:package
           yarn typecheck
           yarn test
       - name: Build and prepare databases
@@ -72,7 +84,6 @@ jobs:
           path: artifacts/screenshots/*.png
           if-no-files-found: warn
           retention-days: 14
-      - run: yarn pack:plugin
       - uses: actions/upload-artifact@v4
         with:
           name: payload-block-experiments
