@@ -16,9 +16,10 @@ try {
   // Yarn Classic can cache a local tarball by path even when its bytes change.
   const tarball = join(dir, archive.shasum + '.tgz')
   renameSync(archive.path, tarball)
+  assert.ok(archive.files.includes('bin/cli.mjs'))
   assert.ok(archive.files.includes('LICENSE'), 'The archive must include the MIT license')
   for (const file of archive.files) {
-    assert.match(file, /^(dist\/|package\.json$|README\.md$|CHANGELOG\.md$|LICENSE$)/, 'Unexpected file in archive')
+    assert.match(file, /^(bin\/(cli|config|scaffold)\.mjs$|dist\/|package\.json$|README\.md$|CHANGELOG\.md$|LICENSE$)/, 'Unexpected file in archive')
   }
   assert.ok(archive.files.includes('dist/admin.css'))
   for (const entry of Object.values(pkg.exports)) {
@@ -27,7 +28,8 @@ try {
   }
   const deps = {}
   for (const name of [...Object.keys(pkg.peerDependencies), 'graphql', 'react-dom']) {
-    deps[name] = example.dependencies[name]
+    if (example.dependencies[name]) deps[name] = example.dependencies[name]
+    else assert.ok(pkg.peerDependenciesMeta?.[name]?.optional)
   }
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
     name: 'package-smoke-consumer', private: true, type: 'module',

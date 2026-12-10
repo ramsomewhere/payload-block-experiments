@@ -1,4 +1,4 @@
-import { sql, type PostgresAdapter } from '@payloadcms/db-postgres'
+import { flushMongoAnalytics, isMongo } from './mongodb.js'
 import type { PayloadRequest } from 'payload'
 import type { AnalyticsEvent, Options } from './options.js'
 export type { AnalyticsAdapter, AnalyticsEvent } from './options.js'
@@ -74,9 +74,8 @@ export async function flushAnalytics(
     throw Error('Run the delivery worker outside a transaction')
   if (!Number.isInteger(limit) || limit < 1 || limit > 500)
     throw Error('Invalid batch size')
-  const { db, ledger } = await store(req)
-  const postgres = req.payload.db as unknown as PostgresAdapter
-  const pageLedger = (postgres.tables as any).page_run_observations
+  if (isMongo(req)) return flushMongoAnalytics(req, adapter, limit)
+  const { db, ledger, pageLedger, sql } = await store(req)
   const claimed = await db.execute(sql`
     UPDATE ${ledger} SET retry_at=date_trunc('milliseconds', now()) + interval '10 minutes'
     WHERE id IN (SELECT id FROM ${ledger} WHERE delivery='pending' AND retry_at <= now()

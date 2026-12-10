@@ -35,7 +35,7 @@ export type Options = {
     page: Record<string, any>,
     exp: Experiment,
   ): boolean | Promise<boolean>
-  // Must acquire a transaction-scoped PostgreSQL lock shared by all app replicas.
+  // Must acquire a transaction-scoped database lock shared by all app replicas.
   lock(req: PayloadRequest, observationKey?: string): Promise<void>
   consent(req: PayloadRequest): boolean
   visitor(req: PayloadRequest): string | undefined
@@ -47,7 +47,7 @@ export type Options = {
   previewURL?: (
     page: Record<string, any>,
     experiment: string | number,
-  ) => string
+  ) => string | undefined
   copyBlock?: (row: Row, req: PayloadRequest) => Promise<Row>
   invalidate?: (experiment: Experiment) => Promise<void>
   /** Optional external delivery only. Internal measurement and reports do not depend on it. */

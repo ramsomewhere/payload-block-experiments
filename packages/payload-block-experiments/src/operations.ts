@@ -6,8 +6,10 @@ import {
   type PayloadRequest,
 } from 'payload'
 import type { AnalyticsEvent, Options, ResolvedOptions, Scope } from './options.js'
-import { sql } from '@payloadcms/db-postgres'
-import { metrics, store } from './postgres.js'
+import { setTimeout as delay } from 'node:timers/promises'
+import { MongoLockConflict } from './adapters/mongodb.js'
+import { isMongo, mongoBusinessMatches } from './mongodb.js'
+import { metrics, postgresBusinessMatches } from './postgres.js'
 import {
   collection,
   events,
@@ -19,6 +21,7 @@ import {
   type Row,
 } from './core.js'
 import { copyRow } from './copy.js'
+import { layoutPatch, mapLayouts, readLayout } from './layout.js'
 import { summarizeExperiment } from './statistics.js'
 
 export function fail(message: string, status = 400): never {
@@ -30,14 +33,20 @@ export async function atomic<T>(
   req: PayloadRequest,
   handler: () => Promise<T>,
 ) {
-  const owner = await initTransaction(req)
-  try {
-    const value = await handler()
-    if (owner) await commitTransaction(req)
-    return value
-  } catch (error) {
-    if (owner) await killTransaction(req)
-    throw error
+  for (let attempt = 0; ; attempt++) {
+    const owner = await initTransaction(req)
+    try {
+      const value = await handler()
+      if (owner) await commitTransaction(req)
+      return value
+    } catch (error) {
+      if (!owner) throw error
+      await killTransaction(req)
+      // Only retry a conflict acquiring our initial fence, never a caller's
+      // transaction or an ambiguous commit after host hooks have run.
+      if (!(error instanceof MongoLockConflict) || attempt >= 7) throw error
+      await delay((1 + Math.random()) * 2 ** attempt * 4)
+    }
   }
 }
 export async function usages(
@@ -109,24 +118,21 @@ export async function changePlacement(
       collection: opt.pages as any,
       draft: true,
     })) as any
-    const rows: Row[] = page[opt.layout] || []
+    if (!(await opt.canManagePage(req, page)))
+      fail('You cannot edit this page', 403)
+    const rows = readLayout(page, opt.layout)
     const index = rows.findIndex((b) => b.id === body.row)
     if (index < 0) fail('The block has changed. Reload the document.', 409)
     const row = rows[index]
     const host =
       req.payload.collections[opt.pages as keyof typeof req.payload.collections]
         .config
-    const layoutField = host.fields.find(
-      (f) => 'name' in f && f.name === opt.layout,
-    )
-    const registry =
-      layoutField?.type === 'blocks'
-        ? [
-            ...layoutField.blocks,
-            ...(req.payload.config.blocks || []),
-            ...opt.blocks,
-          ]
-        : opt.blocks
+    const registry = [...opt.blocks, ...(req.payload.config.blocks ?? [])]
+    mapLayouts(host.fields, (field, path) => {
+      if (path === opt.layout) registry.unshift(...field.blocks)
+      return field
+    })
+    const path = opt.layout.split('.')
     const copy = (r: Row, duplicate = true) =>
       opt.copyBlock && duplicate
         ? opt.copyBlock(r, req)
@@ -137,8 +143,8 @@ export async function changePlacement(
               req,
               collection: host,
               document: page,
-              path: [opt.layout, index],
-              schemaPath: [opt.layout],
+              path: [...path, index],
+              schemaPath: path,
             },
             duplicate,
           )
@@ -200,7 +206,7 @@ export async function changePlacement(
       id: page.id,
       draft: true,
       overrideLock: false,
-      data: { [opt.layout]: layout, _status: 'draft' } as any,
+      data: { ...layoutPatch(page, opt.layout, layout), _status: 'draft' } as any,
     })
     return { experiment: expID, page: page.id }
   })
@@ -339,20 +345,11 @@ export async function recordBusinessGoal(
   const visitor = pseudonym(req.payload.secret, raw)
   const saved = await atomic(req, async () => {
     await opt.lock(req, visitor)
-    const { db, ledger, experiments } = await store(req)
-    const matches = await db.execute(sql`
-      SELECT DISTINCT ON (o.experiment_id) o.experiment_id AS experiment, o.variant,o.page,o.occurrence,
-        o.key, o.goal, o.tenant
-      FROM ${ledger} o JOIN ${experiments} e ON e.id=o.experiment_id
-      WHERE o.kind='exposure' AND o.visitor=${visitor} AND o.goal=${input.goal}
-        AND o.tenant IS NOT DISTINCT FROM ${input.tenant ?? null} AND e.state='active'
-        AND o.created_at <= ${input.occurredAt}::timestamptz
-        AND o.created_at >= ${input.occurredAt}::timestamptz - coalesce(e.window_days,7) * interval '1 day'
-        AND NOT EXISTS (SELECT 1 FROM ${ledger} c WHERE c.source_event_i_d=${input.eventID}
-          AND c.experiment_id=o.experiment_id AND c.visitor=o.visitor)
-      ORDER BY o.experiment_id,o.created_at DESC,o.id DESC`)
+    const matches = isMongo(req)
+      ? await mongoBusinessMatches(req, visitor, input)
+      : await postgresBusinessMatches(req, visitor, input)
     const accepted: AnalyticsEvent[] = []
-    for (const row of matches.rows) {
+    for (const row of matches) {
       const key = String(row.key).replace(/\.exposure$/, '.conversion')
       const existing = await req.payload.count({
         req,

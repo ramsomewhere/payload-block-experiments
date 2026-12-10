@@ -2,7 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/payload-block-experiments)](https://www.npmjs.com/package/payload-block-experiments)
 
-Payload Block Experiments is an open-source **A/B testing plugin for Payload CMS 3 and Next.js**. Turn an existing block into a split test, edit both variants in Payload Admin and track conversions in PostgreSQL. You can also test entire pages.
+Payload Block Experiments is an open-source **A/B testing plugin for Payload CMS 3 and Next.js**. Turn an existing block into a split test, edit both variants in Payload Admin and track conversions in PostgreSQL or MongoDB. You can also test entire pages.
 
 Use one experiment for a booking button across several pages. Each visitor sees the same variant wherever that experiment appears. When you choose a winner, every linked page picks it up on the next request.
 
@@ -43,7 +43,7 @@ This goal counts clicks. To measure completed bookings, [record a business goal]
 | A headline, call to action or other block across one or more pages | [Block experiments](docs/integration.md#integrate-the-plugin) | Clicks and server-confirmed outcomes, including conversions on a later page |
 | A different layout or a complete landing page | [Page variants and experiment runs](docs/page-experiment-runs.md) | Clicks, visitor conversion rates and lift for each page variant |
 
-Both modes use your own PostgreSQL database. You can run multiple block tests on one page and [keep their audiences separate](EDITOR-GUIDE.md#target-an-audience). External analytics services and multi-tenancy are optional.
+Both modes use your own database. You can run multiple block tests on one page and [keep their audiences separate](EDITOR-GUIDE.md#target-an-audience). External analytics services and multi-tenancy are optional.
 
 ## Generic configuration
 
@@ -81,17 +81,29 @@ The block experiment panel also includes an at-a-glance summary for unique visit
 
 `pageExperiments(options)` adds native page variants to the existing Pages collection. Editors can duplicate an original page, edit each variant with regular Payload fields, and publish it with a traffic percentage. The original receives the remaining traffic.
 
-The optional `pageExperimentRuns(options)` plugin snapshots the published allocation into an immutable run. Editors can choose a conversion goal and attribution window, then start, pause, resume or finish the run and release a winner. Page-run persistence is opt-in in the demo with `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Apply the included migration and regenerate Payload types/import map before enabling it in another host. See the [page-run guide](docs/page-experiment-runs.md).
+The optional `pageExperimentRuns(options)` plugin snapshots the published allocation into an immutable run. Editors can choose a conversion goal and attribution window, then start, pause, resume or finish the run and release a winner. Page-run persistence is opt-in in the demo with `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Generate and review migrations for your host schema and regenerate Payload types and the import map before enabling it in another host. See the [page-run guide](docs/page-experiment-runs.md).
 
 ## Installation
 
 Install [payload-block-experiments from npm](https://www.npmjs.com/package/payload-block-experiments) in your Payload app.
 
+Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.2.0.tgz`.
+
 ```sh
 npm install payload-block-experiments
+npx payload-block-experiments init
+npx payload-block-experiments doctor
 ```
 
-The tested host uses Node 22, Payload 3.94.2, Next.js App Router 15.4.11, React 19 and PostgreSQL 17. The plugin includes its admin CSS and TypeScript declarations. It uses the host's Payload, React, Next.js and PostgreSQL adapter installations.
+**Official Website template** — `init` shows a file list before writing. It registers the plugin, reuses your blocks, connects the server renderer, adds a **Link clicked** goal to CMS links and generates the admin import map and types with your local Payload CLI. The homepage and slug route become dynamic. Existing proxy or middleware code stays intact and needs manual composition.
+
+**Before measuring** — connect your consent manager to the `ab-consent=yes` cookie and dispatch `window.dispatchEvent(new Event('ab-consent-change'))` on opt-in. Review editor permissions. MongoDB requires a replica set with transactions. For PostgreSQL, generate and review your app's migration before deploying. The installer never runs migrations.
+
+**Custom app** — preview changes with `init --dry-run`. Use `init --manual --pages articles --layout content.sections` for your own renderer. The plugin discovers the blocks field inside tabs, groups, rows and collapsibles. The dashboard in Payload Admin lists tests by status, with links to results.
+
+Tested with the official Website template on Payload 3.96.0, Next.js 16.4.6 and MongoDB 8, and with the demo on Payload 3.94.2, Next.js 15.4.11 and PostgreSQL 17.
+
+[Setup, consent and troubleshooting](docs/integration.md#install-in-an-existing-project)
 
 Full-page run persistence is opt-in through `pageExperimentRuns(options)` and `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review the migration and [page-run guide](docs/page-experiment-runs.md) before enabling it.
 
@@ -110,17 +122,17 @@ yarn pack:plugin
 Copy the resulting tarball into your app’s `vendor/` directory and install it from the app root.
 
 ```sh
-yarn add file:./vendor/payload-block-experiments-0.1.1.tgz
+yarn add file:./vendor/payload-block-experiments-0.2.0.tgz
 ```
 
 </details>
 
-### Wire it into your app
+### Manual integration for custom apps
 
 1. Register `blockExperiments(options)` with the same blocks as your draft-enabled page layout. Supply the host's permission rules, consent lookup, visitor lookup and conversion goals. [Working options](example/model.ts) · [Payload config](payload.config.ts)
-2. Run `yarn payload generate:types`, `yarn payload generate:importmap` and `yarn payload migrate:create add_block_experiments`. Review and apply your host migration with `yarn payload migrate`.
+2. Run `yarn payload generate:types`, `yarn payload generate:importmap` and, for PostgreSQL, `yarn payload migrate:create add_block_experiments`. Review and apply your host migration with `yarn payload migrate`.
 3. Apply `withBlockVisitor` on public content routes. Pass the visitor ID and page context into `renderLayout` in the Server Component. Provide the existing block renderer and a batched loader that honors public or authenticated preview access. [Middleware](middleware.ts) · [Server-rendered page](app/%28site%29/%5B%5B...slug%5D%5D/page.tsx)
-4. Connect a goal to an actual interaction. Use `data-ab-goal` for a click or `recordBusinessGoal` for a confirmed server event. The admin reads PostgreSQL results. Supply a custom analytics adapter to forward accepted events to Segment or another destination. [Analytics integration](docs/integration.md#optional-external-analytics-adapters)
+4. Connect a goal to an actual interaction. Use `data-ab-goal` for a click or `recordBusinessGoal` for a confirmed server event. The admin reads the local results. Supply a custom analytics adapter to forward accepted events to Segment or another destination. [Analytics integration](docs/integration.md#optional-external-analytics-adapters)
 
 The demo uses the native `pageExperiments(options)` plugin for full-page variant authoring and `pageExperimentRuns(options)` for immutable runs, page-level exposure/conversion measurement, results and lifecycle controls. See the [legacy page schema and cutover notes](docs/integration.md#native-page-level-ab-authoring) for existing installations. Page-run persistence is opt-in and currently supports consented click goals; confirmed business goals need a trusted server-side adapter. Block assignments are resolved by the layout renderer, so the number of page documents stays the same as you add block experiments.
 

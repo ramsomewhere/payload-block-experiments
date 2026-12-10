@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import type {
   Block,
-  BlocksField,
   CollectionBeforeOperationHook,
   CollectionConfig,
   Field,
@@ -16,7 +15,6 @@ import {
   refID,
   validateExperiment,
   type Experiment,
-  type Row,
 } from './core.js'
 import {
   asUser,
@@ -28,7 +26,16 @@ import {
   usages,
 } from './operations.js'
 import { copyRow } from './copy.js'
+import { withExperimentsDashboard } from './dashboard.js'
+import {
+  discoverLayout,
+  layoutPatch,
+  mapLayouts,
+  mergeLayoutPage,
+  readLayout,
+} from './layout.js'
 import { resolveOptions, type Options } from './options.js'
+export { discoverLayout, readLayout } from './layout.js'
 export type { AnalyticsAdapter, AnalyticsEvent, ConversionGoal, Options, Scope } from './options.js'
 
 const deny = () => false
@@ -45,10 +52,15 @@ const optionalTextField = (name: string): Field => ({
     description: 'Optional tenant scope. Leave empty for an explicitly global experiment; host access and placement rules still apply.',
   },
 })
+type DiscoveryKeys = 'pages' | 'layout' | 'blocks'
+export type BlockExperimentsOptions = Omit<Options, DiscoveryKeys> & Partial<Pick<Options, DiscoveryKeys>>
+
 export const blockExperiments =
-  (options: Options): Plugin =>
+  (options: BlockExperimentsOptions): Plugin =>
   (config) => {
-    const opt = resolveOptions(options)
+    if (config.collections?.some(c => c.slug === collection || c.slug === events))
+      throw Error('Block experiments collections already registered')
+    const opt = resolveOptions({ ...options, ...discoverLayout(config, options) })
     const page = config.collections?.find((c) => c.slug === opt.pages)
     if (
       !page ||
@@ -57,11 +69,6 @@ export const blockExperiments =
       !page.versions.drafts
     )
       throw Error('Enable drafts on the page collection')
-    const field = page.fields.find(
-      (f) => 'name' in f && f.name === opt.layout,
-    ) as BlocksField
-    if (field?.type !== 'blocks')
-      throw Error('Provide a blocks layout')
     if (!Array.isArray(opt.goals) || !opt.goals.length)
       throw Error('Register at least one conversion goal in options.goals')
     const goalKeys = new Set<string>()
@@ -74,16 +81,6 @@ export const blockExperiments =
       goalKeys.add(goal.value)
     }
     const types = new Set(opt.blocks.map((b) => b.slug))
-    if (!types.size || types.size !== opt.blocks.length || types.has(placement))
-      throw Error('Invalid block registry')
-    const originalTypes = [
-      ...field.blocks.map((b) => b.slug),
-      ...(field.blockReferences || []).map((b) =>
-        typeof b === 'string' ? b : b.slug,
-      ),
-    ]
-    if (originalTypes.some((s) => !types.has(s)))
-      throw Error('The registry must include every block in the layout')
     const action: Field = {
       type: 'ui',
       name: 'abRowAction',
@@ -569,18 +566,17 @@ export const blockExperiments =
       ],
     }
     // Decorate only page rows. Variants and fallbacks use the original block schemas.
-    const updatedField = {
-      ...field,
-      blockReferences: undefined,
-      blocks: [
-        ...opt.blocks.map((b) => ({ ...b, fields: [...b.fields, action] })),
-        reference,
-      ],
-    }
     const updatedPage: CollectionConfig = {
       ...page,
       fields: [
-        ...page.fields.map((f) => (f === field ? updatedField : f)),
+        ...mapLayouts(page.fields, (field, path) => path !== opt.layout ? field : {
+          ...field,
+          blockReferences: undefined,
+          blocks: [
+            ...opt.blocks.map((b) => ({ ...b, fields: [...b.fields, action] })),
+            reference,
+          ],
+        }),
         {
           name: 'abUses',
           type: 'relationship',
@@ -596,8 +592,9 @@ export const blockExperiments =
         beforeChange: [
           ...(page.hooks?.beforeChange || []),
           async ({ req, data, originalDoc }) => {
-            const merged = { ...originalDoc, ...data }
-            const rows: Row[] = merged[opt.layout] || []
+            const merged = mergeLayoutPage(originalDoc, data, opt.layout)
+            const rows = readLayout(merged, opt.layout).map(row => ({ ...row }))
+            let addedFallback = false
             const ids = new Set<string | number>()
             const rowIDs = new Set<string>()
             for (const row of rows) {
@@ -617,29 +614,39 @@ export const blockExperiments =
                 if (exp.state === 'draft')
                   fail('Activate the experiment before reusing it')
                 const baseline = exp.variants[0].content[0]
+                addedFallback = true
                 row.fallback = [
                   opt.copyBlock
                     ? await opt.copyBlock(baseline, req)
-                    : await copyRow(baseline, opt.blocks, undefined, false),
+                    : await copyRow(
+                        baseline,
+                        [...opt.blocks, ...(req.payload.config?.blocks ?? [])],
+                        undefined,
+                        false,
+                      ),
                 ]
               }
               if (containsPlacement(row.fallback))
                 fail('Recursive experiment reference')
               ids.add(id)
             }
-            return { ...data, [opt.layout]: rows, abUses: [...ids] }
+            return {
+              ...data,
+              ...(addedFallback ? layoutPatch(data, opt.layout, rows) : {}),
+              abUses: [...ids],
+            }
           },
         ],
       },
     }
-    return {
+    return withExperimentsDashboard({
       ...config,
       collections: [
         ...config.collections!.map((c) => (c === page ? updatedPage : c)),
         experiment,
         ledger,
       ],
-    }
+    }, opt)
   }
 
 export { pageExperiments } from './page-experiments.js'

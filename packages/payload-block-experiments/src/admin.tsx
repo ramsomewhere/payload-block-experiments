@@ -1,5 +1,7 @@
 'use client'
 import './admin.css'
+import { dashboardPath, rowPath, type DashboardRow } from './dashboard-model.js'
+import { DashboardView, MetricCards, StatePill } from './dashboard-view.js'
 import { Compare, reviewURL } from './compare.js'
 import type { Metrics } from './postgres.js'
 import type { Release } from './core.js'
@@ -7,6 +9,8 @@ import type { ExperimentStatistics } from './statistics.js'
 import React, { useEffect, useState, useRef } from 'react'
 import {
   useConfig,
+  useLocale,
+  useAuth,
   useDocumentInfo,
   useForm,
   useFormModified,
@@ -35,6 +39,28 @@ function useBase() {
   const { config } = useConfig()
   return config.routes.api + '/block-experiments'
 }
+export function ExperimentsDashboard() {
+  const { config } = useConfig()
+  const { user } = useAuth()
+  const locale = useLocale()?.code
+  const api = config.routes.api.replace(/\/$/, '') + dashboardPath +
+    (locale ? '?locale=' + encodeURIComponent(locale) : '')
+  const [rows, setRows] = useState<DashboardRow[]>()
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    let current = true
+    setRows(undefined)
+    setError('')
+    request(api)
+      .then(data => { if (current) setRows(data.rows) })
+      .catch(() => { if (current) setError('Could not load experiments. Refresh to try again.') })
+    return () => { current = false }
+  }, [api, revision, user?.id])
+  return <DashboardView admin={config.routes.admin} rows={rows} loading={!rows && !error}
+    error={error} refresh={() => setRevision(n => n + 1)} />
+}
+
 export function GoalField({
   path,
   goals,
@@ -97,11 +123,8 @@ export function RowAction({ path, layout }: { path: string; layout: string }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const base = useBase()
-  const parts = path?.split('.') || []
-  const row =
-    parts.length === 3
-      ? (getDataByPath(parts.slice(0, -1).join('.')) as any)
-      : null
+  const pathToRow = rowPath(path, layout)
+  const row = pathToRow ? getDataByPath(pathToRow) as any : null
   const detach = row?.blockType === 'abPlacement'
   const relation = row?.experiment
   const expID = typeof relation === 'object' ? relation?.id : relation
@@ -122,7 +145,7 @@ export function RowAction({ path, layout }: { path: string; layout: string }) {
       keep = false
     }
   }, [base, detach, expID])
-  if (parts.length !== 3 || parts[0] !== layout || !doc.id) return null
+  if (!row || !doc.id) return null
   const label = detach
     ? 'Convert winner to a regular block'
     : 'Create experiment from this block'
@@ -200,13 +223,6 @@ type Report = {
 }
 function rate(n: number | null | undefined, d: number | null) {
   return n != null && d ? ((100 * n) / d).toFixed(1) + '%' : '—'
-}
-function StatePill({ state }: { state: string }) {
-  return (
-    <span className="bx-state" data-state={state}>
-      {state}
-    </span>
-  )
 }
 function Allocation({ variants }: { variants: Report['counts'] }) {
   return (
@@ -297,11 +313,6 @@ export function Panel() {
       setBusy(false)
     }
   }
-  const totalVisitors = data?.counts.reduce((sum, v) => sum + (v.visitors || 0), 0) || 0
-  const totalExposures = data?.counts.reduce((sum, v) => sum + (v.exposures || 0), 0) || 0
-  const totalConverted = data?.counts.reduce((sum, v) => sum + (v.convertedVisitors || 0), 0) || 0
-  const totalConversions = data?.counts.reduce((sum, v) => sum + (v.conversions || 0), 0) || 0
-  const visitorRate = totalVisitors ? ((totalConverted / totalVisitors) * 100).toFixed(2) + '%' : '—'
   return (
     <section className="bx bx-panel" aria-label="Experiment results">
       <div className="bx-hero">
@@ -329,12 +340,7 @@ export function Panel() {
         {data && <Allocation variants={data.counts} />}
       </div>
       <div className="bx-body">
-        {data && <div className="bx-kpis" aria-label="Experiment summary">
-          <div><span>Unique visitors</span><strong>{totalVisitors.toLocaleString()}</strong><small>Assigned visitors</small></div>
-          <div><span>Exposures</span><strong>{totalExposures.toLocaleString()}</strong><small>Visible impressions</small></div>
-          <div><span>Conversions</span><strong>{totalConverted.toLocaleString()}</strong><small>{totalConversions.toLocaleString()} recorded events</small></div>
-          <div><span>Visitor conversion rate</span><strong>{visitorRate}</strong><small>Converted visitors / visitors</small></div>
-        </div>}
+        {data?.canManage && <MetricCards counts={data.counts} />}
         <div className="bx-heading">
           <h4>Variant performance</h4>
           <button
@@ -850,6 +856,7 @@ type PageRunAdmin = {
 }
 type PageRunAdminPage = {
   isOriginal: boolean
+  historical?: boolean
   published: boolean
   root: { id: string | number; title: string }
   run: PageRunAdmin | null
@@ -883,6 +890,15 @@ export function PageRunPanel({ collection, goals }: {
     if (!doc.id) return
     const next = await request(api + '/page-runs/by-page/' + encodeURIComponent(String(doc.id)))
     if (keep && !keep()) return
+    const requestedRun = new URLSearchParams(window.location.search).get('abRun')
+    if (requestedRun && requestedRun !== next.run?.id) {
+      const prior = await request(api + '/page-runs/' + encodeURIComponent(requestedRun))
+      if (keep && !keep()) return
+      if (prior.run.control !== String(next.root.id) || prior.run.state !== 'finished')
+        throw Error('This run does not belong to the selected page.')
+      next.run = prior.run
+      next.historical = true
+    }
     setData(next)
     setVariants(undefined)
     setResults(undefined)
@@ -892,7 +908,7 @@ export function PageRunPanel({ collection, goals }: {
       setResults(report)
       setWinner(next.run.winner || next.run.variants.find((v: PageRunAdmin['variants'][number]) => v.id === next.run?.control)?.id || next.run.variants[0]?.id || '')
     }
-    if (next.isOriginal && next.published && (!next.run || next.run.state === 'finished')) {
+    if (!next.historical && next.isOriginal && next.published && (!next.run || next.run.state === 'finished')) {
       const available = await request(api + '/_ab/variants/' + encodeURIComponent(String(next.root.id)))
       if (keep && !keep()) return
       setVariants(available)
@@ -902,6 +918,8 @@ export function PageRunPanel({ collection, goals }: {
   const refresh = async () => {
     setLoading(true)
     setError('')
+    setData(undefined)
+    setResults(undefined)
     try { await load() }
     catch (e) { setError(String(e)) }
     finally { setLoading(false) }
@@ -957,6 +975,12 @@ export function PageRunPanel({ collection, goals }: {
       await request(api + '/page-runs/start', {
         root: variants.original.id, goal, windowDays, variants: allocations,
       })
+      // A dashboard link may have pinned the previous run in this tab.
+      const url = new URL(window.location.href)
+      if (url.searchParams.has('abRun')) {
+        url.searchParams.delete('abRun')
+        window.history.replaceState(window.history.state, '', url)
+      }
       await load()
     } catch (e) { setError(String(e)) }
     finally { setBusy(false) }
@@ -970,11 +994,6 @@ export function PageRunPanel({ collection, goals }: {
   )
 
   const counts = results?.counts || []
-  const totalVisitors = counts.reduce((n, v) => n + (v.visitors || 0), 0)
-  const totalExposures = counts.reduce((n, v) => n + (v.exposures || 0), 0)
-  const totalConversions = counts.reduce((n, v) => n + (v.conversions || 0), 0)
-  const totalConverted = counts.reduce((n, v) => n + (v.convertedVisitors || 0), 0)
-  const conversionRate = totalVisitors ? (100 * totalConverted / totalVisitors).toFixed(2) + '%' : '—'
   const assignedVariants = data?.run?.variants || []
   const getLabel = (id: string) => {
     if (id === data?.run?.control) return 'Control'
@@ -988,7 +1007,7 @@ export function PageRunPanel({ collection, goals }: {
   )
 
   return (
-    <section className="bx bx-panel bx-page-panel bx-run-panel" aria-label="Page experiment runs">
+    <section id="bx-page-runs" className="bx bx-panel bx-page-panel bx-run-panel" aria-label="Page experiment runs">
       <header className="bx-page-header">
         <div className="bx-page-heading">
           <span className="bx-page-icon" aria-hidden="true">◎</span>
@@ -1035,9 +1054,10 @@ export function PageRunPanel({ collection, goals }: {
           <>
             <div className="bx-page-run-overview">
               <div>
-                <span className="bx-page-eyebrow">CURRENT RUN</span>
+                <span className="bx-page-eyebrow">{data.historical ? 'PAST RUN' : 'CURRENT RUN'}</span>
+                {data.historical && <a href={admin + encodeURIComponent(String(data.root.id)) + '#bx-page-runs'}>View current run</a>}
                 <h4>{data.run.state === 'active' ? 'Collecting results' : data.run.state === 'paused' ? 'Traffic paused' : 'Winner released'}</h4>
-                <p>{data.run.goal} <span>·</span> {data.run.windowDays || 7}-day attribution window</p>
+                <p>{goals.find(g => g.value === data.run?.goal)?.label || data.run.goal} <span>·</span> {data.run.windowDays || 7}-day attribution window</p>
               </div>
               <div className="bx-page-run-id">
                 <span>RUN ID</span>
@@ -1045,24 +1065,7 @@ export function PageRunPanel({ collection, goals }: {
               </div>
             </div>
 
-            <div className="bx-page-metrics">
-              <div className="bx-page-metric">
-                <span>Unique visitors</span><strong>{totalVisitors.toLocaleString()}</strong>
-                <small>Assigned visitors</small>
-              </div>
-              <div className="bx-page-metric">
-                <span>Exposures</span><strong>{totalExposures.toLocaleString()}</strong>
-                <small>Visible page views</small>
-              </div>
-              <div className="bx-page-metric">
-                <span>Conversions</span><strong>{totalConverted.toLocaleString()}</strong>
-                <small>{totalConversions.toLocaleString()} recorded events</small>
-              </div>
-              <div className="bx-page-metric bx-page-metric-accent">
-                <span>Visitor conversion rate</span><strong>{conversionRate}</strong>
-                <small>Converted visitors / visitors</small>
-              </div>
-            </div>
+            <MetricCards counts={counts} page />
 
             <div className="bx-page-section">
               <div className="bx-page-section-heading">
@@ -1101,9 +1104,9 @@ export function PageRunPanel({ collection, goals }: {
                           <span className="bx-page-performance-weight">{variant.weight}% traffic</span>
                         </div>
                         <div className="bx-page-performance-stats">
-                          <div><span>Visitors</span><strong>{(variant.visitors || 0).toLocaleString()}</strong></div>
-                          <div><span>Exposures</span><strong>{(variant.exposures || 0).toLocaleString()}</strong></div>
-                          <div><span>Converted visitors</span><strong>{(variant.convertedVisitors || 0).toLocaleString()}</strong></div>
+                          <div><span>Visitors</span><strong>{variant.visitors?.toLocaleString() ?? '—'}</strong></div>
+                          <div><span>Exposures</span><strong>{variant.exposures?.toLocaleString() ?? '—'}</strong></div>
+                          <div><span>Converted visitors</span><strong>{variant.convertedVisitors?.toLocaleString() ?? '—'}</strong></div>
                           <div><span>Conversion rate</span><strong>{rateValue == null ? '—' : rateValue.toFixed(2) + '%'}</strong></div>
                           <div><span>Absolute lift</span><strong className={absoluteLift != null && absoluteLift > 0 ? 'is-positive' : absoluteLift != null && absoluteLift < 0 ? 'is-negative' : ''}>{absoluteLift == null ? '—' : (absoluteLift > 0 ? '+' : '') + absoluteLift.toFixed(2) + ' pp'}</strong></div>
                           <div><span>Relative lift</span><strong className={lift != null && lift > 0 ? 'is-positive' : lift != null && lift < 0 ? 'is-negative' : ''}>{lift == null ? '—' : (lift > 0 ? '+' : '') + lift.toFixed(2) + '%'}</strong></div>
@@ -1119,7 +1122,7 @@ export function PageRunPanel({ collection, goals }: {
                   <p className="bx-page-disclaimer">Exploratory visitor-level estimates with pointwise 95% intervals. Repeated looks and multiple comparisons are not adjusted; do not use these estimates as an automatic winner rule.</p>
                 </div>
               ) : (
-                <div className="bx-page-empty-inline"><strong>No results yet</strong><p>Results will appear after eligible visitors see a page and analytics consent is granted.</p></div>
+                <p className="bx-note" role="status">{loading ? 'Loading results…' : 'Results unavailable.'}</p>
               )}
             </div>
 
@@ -1144,7 +1147,7 @@ export function PageRunPanel({ collection, goals }: {
             ) : (
               <div className="bx-page-winner">
                 <span className="bx-page-winner-icon" aria-hidden="true">✓</span>
-                <div><strong>Winner released</strong><p>{getLabel(data.run.winner || '')} is now serving all visitors.</p></div>
+                <div><strong>Winner released</strong><p>{getLabel(data.run.winner || '')} {data.historical ? 'won this run.' : 'is now serving all visitors.'}</p></div>
               </div>
             )}
           </>

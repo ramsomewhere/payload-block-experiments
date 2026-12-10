@@ -92,3 +92,74 @@ jobs:
           name: payload-block-experiments
           path: artifacts/*.tgz
           if-no-files-found: error
+
+  website:
+    name: Official Website · MongoDB · Next.js 16
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: mongodb://127.0.0.1:27017/website?replicaSet=rs0
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3226
+      NEXT_TELEMETRY_DISABLED: '1'
+      PAYLOAD_TELEMETRY_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: payload-block-experiments
+          path: artifacts
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: payloadcms/payload
+          ref: bbcfa00a87a314b8dd59f37e160c7c41963993af # v3.96.0
+          sparse-checkout: templates/website
+          path: template-source
+          persist-credentials: false
+      - name: Set up the isolated Website project and replica set
+        run: |
+          mv template-source/templates/website "$RUNNER_TEMP/website"
+          echo "PAYLOAD_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "AB_WEBSITE_TEST_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+          docker run --detach --name pbe-mongo -p 127.0.0.1:27017:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+          mongo_eval() { docker exec pbe-mongo mongosh --quiet --eval "$1"; }
+          for attempt in {1..60}; do
+            if mongo_eval 'db.adminCommand({ping:1})' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          mongo_eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for attempt in {1..60}; do
+            if mongo_eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then break; fi
+            sleep 1
+          done
+          mongo_eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'
+          corepack enable
+          yarn install --frozen-lockfile
+          yarn playwright install --with-deps chromium
+      - name: Install the tested tarball into the upstream template
+        run: |
+          cd "$RUNNER_TEMP/website"
+          sed -i 's/"workspace:\*"/"3.96.0"/g' package.json
+          npm install --no-audit --no-fund --ignore-scripts "$GITHUB_WORKSPACE"/artifacts/*.tgz
+          npx --no-install payload-block-experiments init --dry-run
+          npx --no-install payload-block-experiments init --yes
+          npx --no-install payload-block-experiments init --yes
+          npx --no-install payload-block-experiments doctor
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Check transactions and the editor-to-visitor journey
+        run: |
+          AB_MONGO_TEST_ROOT="$RUNNER_TEMP/website" AB_MONGO_TEST_URI="$DATABASE_URL" node --import tsx --test tests/mongo.test.ts
+          cd "$RUNNER_TEMP/website"
+          ./node_modules/.bin/next start -p 3226 -H 127.0.0.1 > "$RUNNER_TEMP/website.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          cd "$GITHUB_WORKSPACE"
+          curl --retry 30 --retry-delay 1 --retry-connrefused --fail --silent --show-error "$NEXT_PUBLIC_SERVER_URL/" >/dev/null
+          AB_WEBSITE_TEST_URL="$NEXT_PUBLIC_SERVER_URL" yarn test:website

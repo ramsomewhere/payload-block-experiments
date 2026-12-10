@@ -1,8 +1,58 @@
-# A/B testing with Payload CMS, Next.js and PostgreSQL
+# A/B testing with Payload CMS, Next.js, MongoDB and PostgreSQL
 
 Run independent A/B tests inside a Payload page layout. Editors can turn an existing block into an experiment, reuse it on other pages, choose one winner for every placement, and detach an individual placement as a regular block. The repository includes a TypeScript plugin, a working Payload Admin and Next.js App Router demo, PostgreSQL migrations and regression tests.
 
 For the editorial workflow, see the [editor guide](../EDITOR-GUIDE.md). For the tested scenarios and scope, see the [verification report](../VERIFICATION.md).
+
+## Install in an existing project
+
+Start in a clean working tree with Node 22+, TypeScript, React 19 and a draft-enabled Payload 3 collection. Use your app's existing database adapter. Tested combinations are the [official Website template](https://github.com/payloadcms/payload/tree/bbcfa00a87a314b8dd59f37e160c7c41963993af/templates/website) on Payload 3.96.0, Next 16.4.6 and MongoDB 8, and this repository's demo on Payload 3.94.2, Next 15.4.11 and PostgreSQL 17.
+
+```sh
+npm install payload-block-experiments
+npx payload-block-experiments init
+npx payload-block-experiments doctor
+```
+
+For local testing before release, install `npm install ./payload-block-experiments-0.2.0.tgz` instead. Keep using pnpm or Yarn if your app already uses it. For example, run `pnpm add payload-block-experiments`, then `pnpm exec payload-block-experiments init`.
+
+### What the installer changes
+
+- `init` previews the affected files and asks for confirmation. Use `--dry-run` to stop at the preview or `--yes` for automation. The local Payload CLI generates the import map and types after edits. If unavailable, or with `--skip-generate`, run `npx payload generate:importmap` and `npx payload generate:types` yourself.
+- It adds a plugin to `buildConfig` and creates `experiments.ts` next to your config. Existing plugins stay in their original order. Generated files are preserved on repeat runs. Edit them directly to change settings. Use `--config path/to/payload.config.ts` or `--adapter postgres` / `--adapter mongodb` for ambiguous projects.
+- On Website it connects a server component to the existing block renderer and marks CMS links with `data-ab-goal="link-click"`. Only links inside a measured placement count. The homepage and slug route now render per request, so expect less CDN caching for these pages. Post routes keep their rendering strategy. A pre-existing Next 16 proxy or Next 15 middleware must call `withBlockVisitor(request, response)` on those public routes. Preserve your authentication and redirect logic.
+- The generated single-site example grants management to accounts in the Payload admin auth collection. Restrict the predicates in `experiments.ts` for mixed roles or tenant isolation before deployment. Full-page runs and external analytics remain opt-in.
+- On MongoDB use a replica set and enable transactions. An example local URI is `mongodb://127.0.0.1:27017/website?replicaSet=rs0` when the replica set is named `rs0`. The adapter must see the replica set in its connection options. Standalone MongoDB cannot guarantee the required atomic writes. The lock uses up to 64 documents in `payload_block_experiment_locks`. On PostgreSQL run `npx payload migrate:create add_block_experiments`, inspect the generated SQL for your schema, then apply with `npx payload migrate` in the appropriate environment. Never import the demo's migrations into your existing app.
+- The installer does not add a consent banner. The proxy sets a pseudonymous assignment cookie, even before analytics consent. Decide when your site may set this cookie and gate the proxy if necessary. The default tracker and server require a readable `ab-consent=yes` cookie on path `/` for observations. Set it only after opt-in and dispatch `window.dispatchEvent(new Event('ab-consent-change'))`. Remove it on revocation. Adapt both checks if your consent platform uses another mechanism.
+
+### Verify the first experiment
+
+Restart Next.js. In **Pages → Content**, expand an existing call to action with a CMS link. Create an experiment, edit B's label and preview both variants. Activate the experiment and publish the page. Open a private window, opt in, view the block and click its link. Check **Experiments** on the admin dashboard, then refresh the experiment's results. An assigned visitor can have zero visible exposures. Verify that reloading does not inflate the count.
+
+`doctor` checks files and dependency versions. A failed check sets a nonzero exit code. It does not connect to your database or inspect cookies. Custom import paths or a different renderer may need manual verification. If the app already registers the plugin, keep your config, regenerate the import map and types and review the new dashboard. No PostgreSQL schema change is required solely for the dashboard.
+
+### Custom layouts and renderers
+
+Use `npx payload-block-experiments init --manual --pages articles --layout content.sections` when your template differs. The plugin prefers `pages.layout`, resolves block references and reports ambiguous candidates. Unnamed tabs, rows and collapsibles add no data path. Named tabs and groups add a path segment. A single layout can be selected per registration. Fields repeated inside arrays or other blocks need a custom integration. Existing explicit `pages`, `layout` and `blocks` options remain valid.
+
+For a custom App Router Server Component, pass your existing Payload instance, document and renderer to the helper. The example assumes `page.content.sections` is the selected blocks array. Use the same page URL scheme in `previewURL` and keep previews private.
+
+```tsx
+import { headers } from 'next/headers'
+import { renderPayloadBlocks } from 'payload-block-experiments/next'
+
+// Inside your async Server Component
+return renderPayloadBlocks({
+  payload,
+  headers: await headers(),
+  page: page.id,
+  blocks: page.content.sections,
+  draft,
+  render: (block, index) => renderExistingBlock(block, index),
+})
+```
+
+The helper batches reads with Payload access checks. For row selection outside Next.js, use `discoverLayout(payload.config)` and `readLayout(page, layout)` from the package root. Use the lower-level `renderLayout` flow below for custom loaders or preloading.
 
 ## Run the demo
 
@@ -26,11 +76,11 @@ Sign in at `/admin` with `admin@example.test` and the value of `DEMO_PASSWORD`. 
 ## Integrate the plugin
 
 1. Run `npm install payload-block-experiments` in your Payload app. See the [installation guide](../README.md#installation) for the tested versions and local tarball option. The demo resolves the same public exports through a Yarn workspace.
-2. Register `blockExperiments(options)` in `payload.config.ts`. See `example/model.ts` for the block registry, access rules and PostgreSQL transaction lock. Supply a draft-enabled page collection and the name of its top-level blocks field. Use the same registry as the layout. The example batches all distinct experiment reads per layout. Variants and fallbacks use the registered block definitions and the plugin adds editorial actions to page rows.
+2. Register `blockExperiments(options)` in `payload.config.ts`. See `example/model.ts` for the block registry, access rules and PostgreSQL transaction lock. Supply a draft-enabled page collection and its blocks field path or let the plugin discover them. Use the same registry as the layout. The example batches all distinct experiment reads per layout. Variants and fallbacks use the registered block definitions and the plugin adds editorial actions to page rows.
 3. The package registers its admin components by public import path. Override `components.row` and `components.panel` for custom components. Generate types, the import map and a migration for your host project. Its schema depends on the host's blocks, relationships and collections. The demo migrations belong to the example database.
 4. Use `withBlockVisitor` on personalized requests. For a route that can render without request-specific data, skip the helper or pass `{ personalized: false }`. Keep the host's authentication, redirects and other routing rules. In the Server Component, call `renderLayout` with the page ID, visitor and renderer you use for regular blocks. The renderer does not need scope arguments; the selected experiment carries its optional tenant scope. The optional `preload` callback receives the selected blocks before rendering.
 5. Implement `loadMany(ids)` or `load(id)` with the host’s public or authenticated preview access. Omit unavailable documents from a batch, or return `null` from the single-document loader. The example uses the Local API with `overrideAccess: false`. Supply `invalidate` to refresh any additional host caches. The transition endpoint calls it after the transaction commits.
-6. Register goals you can observe. The booking link uses `data-ab-goal="booking-click"`. Connect the client consent check and the independent server check to the same host preference. To forward observations to an existing analytics system, implement `analytics.record(event)`. The callback receives accepted observations after the PostgreSQL write and provides a stable `eventID` for deduplication. The admin reads from the local ledger. The example worker retries pending deliveries. See the Segment integration below.
+6. Register goals you can observe. The booking link uses `data-ab-goal="booking-click"`. Connect the client consent check and the independent server check to the same host preference. To forward observations to an existing analytics system, implement `analytics.record(event)`. The callback receives accepted observations after the database write and provides a stable `eventID` for deduplication. The admin reads from the local ledger. The example worker retries pending deliveries. See the Segment integration below.
 
 ```sh
 yarn generate:types
@@ -103,6 +153,9 @@ MIGRATION_TEST_DATABASE_URL='postgresql://username:password@localhost:5432/ab_mi
 
 Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to run an existing Chromium executable. Browser tests use uniquely named pages. The migration test leaves the upgraded data available for inspection.
 
+- `tests/cli.test.mjs` verifies repeat installs, dry runs, compatibility checks, generated files and conflict handling. `tests/layouts.test.ts` covers nested fields and explicitly selected registries.
+- `tests/dashboard.spec.ts` checks tenant filters and access to historical page runs. The dashboard currently fetches all authorized rows before paginating in the browser. Review performance with large experiment histories.
+- The Website job in [verify.yml](../.github/workflows/verify.yml) installs the actual tarball in a pinned upstream template outside the workspace. Run `yarn test:website` only with a fresh disposable local Website database. Set `AB_WEBSITE_TEST_URL` to the local production server and `AB_WEBSITE_TEST_PASSWORD` to a new random test password. This creates the first test user and publishes fixture pages. For the MongoDB integration test, set `AB_MONGO_TEST_ROOT` to the Website project directory and `AB_MONGO_TEST_URI` to the test replica set before running `yarn test`.
 - `tests/core.test.ts` covers assignment, all four combinations for two A/B tests, state transitions, IDs, recursion, copying, tickets and registration of a future block.
 - `tests/runtime.spec.ts` exercises the server, PostgreSQL, REST endpoints, independent browsers, HTML, hydration, navigation, consent, attribution, results, access, concurrency, winners, detachment and page variants.
 - `tests/editor.spec.ts` uses Chromium to edit native fields, publish a page, preview variants and check the public URL.
@@ -116,11 +169,11 @@ For the analytics integration tests, run the browser suite against a freshly see
 
 Register an explicit goal with `{ value: 'demo-requested', label: 'Demo request submitted', source: 'business' }`. Call the server-only `recordBusinessGoal(req, options, { goal, eventID, occurredAt, tenant })` from the successful business operation, using the original occurrence time and stable source event ID. The tenant is optional for single-tenant hosts. See [the working Payload collection hook](../example/demo-requests.ts). A browser click cannot submit a business conversion to the observation endpoint. The example supports the same consenting browser across pages. For callbacks from another system, the host must resolve the original visitor, consent and optional tenant scope through a trusted integration.
 
-Attribution uses one credit per visitor/experiment/placement. For each matching active experiment, the most recently first-exposed placement inside its window gets credit. Timestamp ties use ledger order. Page totals and experiment totals count distinct visitors independently in PostgreSQL. Finished experiments stop accumulating conversions and exposures. Exclusion groups partition a tenant deterministically into two disjoint halves, independently of rollout and variant assignment. Set `renderLayout({ audience: { device, locale, campaign, pageExperiment }, ... })` with server-resolved context. See the example middleware for a single manifest read covering the original bucket as well as variant rewrites.
+Attribution uses one credit per visitor/experiment/placement. For each matching active experiment, the most recently first-exposed placement inside its window gets credit. Timestamp ties use ledger order. Page totals and experiment totals count distinct visitors independently in the host database. Finished experiments stop accumulating conversions and exposures. Exclusion groups partition a tenant deterministically into two disjoint halves, independently of rollout and variant assignment. Set `renderLayout({ audience: { device, locale, campaign, pageExperiment }, ... })` with server-resolved context. See the example middleware for a single manifest read covering the original bucket as well as variant rewrites.
 
 ## Optional external analytics adapters
 
-PostgreSQL is the source of truth for measurement, attribution, reports and statistical estimates. Omit `options.analytics` to run entirely self-hosted. No external account, SDK, API key, network destination or delivery worker is required. When an adapter is configured, it receives accepted observations after storage; destination failures do not invalidate internal results.
+The host database is the source of truth for measurement, attribution, reports and statistical estimates. Omit `options.analytics` to run entirely self-hosted. No external account, SDK, API key, network destination or delivery worker is required. When an adapter is configured, it receives accepted observations after storage; destination failures do not invalidate internal results.
 
 The provider-neutral public `AnalyticsAdapter` contract implements `record(event): Promise<void>`.
 

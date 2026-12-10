@@ -1,18 +1,28 @@
 # Payload Block Experiments — A/B testing for Payload CMS
 
-`payload-block-experiments` is a self-hosted A/B testing plugin for Payload CMS 3 and the Next.js App Router. Editors can split test an existing block, compare variants on desktop and mobile, and roll out a winner across linked pages. Results stay in your PostgreSQL database unless you configure external analytics.
+`payload-block-experiments` is a self-hosted A/B testing plugin for Payload CMS 3 and the Next.js App Router. Editors can split test an existing block, compare variants on desktop and mobile, and roll out a winner across linked pages. Results stay in your PostgreSQL or MongoDB database unless you configure external analytics.
 
 [Watch the 84-second demo](https://github.com/ramsomewhere/payload-block-experiments#demo) · [Test a booking link](https://github.com/ramsomewhere/payload-block-experiments#how-to-ab-test-a-block-in-payload-cms) · [Integration guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md)
 
 ## Install
 
-Install [payload-block-experiments from npm](https://www.npmjs.com/package/payload-block-experiments) in your Payload app.
+Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.2.0.tgz`.
 
 ```sh
 npm install payload-block-experiments
+npx payload-block-experiments init
+npx payload-block-experiments doctor
 ```
 
-The demo uses Node.js 22, Payload 3.94.2, Next.js 15.4.11, React 19 and PostgreSQL 17 with `@payloadcms/db-postgres`. See the [peer dependencies](https://github.com/ramsomewhere/payload-block-experiments/blob/main/packages/payload-block-experiments/package.json) for supported versions.
+**Official Website template** — `init` shows a file list before writing. It registers the plugin, reuses your blocks, connects the server renderer, adds a **Link clicked** goal to CMS links and generates the admin import map and types with your local Payload CLI. The homepage and slug route become dynamic. Existing proxy or middleware code stays intact and needs manual composition.
+
+**Before measuring** — connect your consent manager to the `ab-consent=yes` cookie and dispatch `window.dispatchEvent(new Event('ab-consent-change'))` on opt-in. Review editor permissions. MongoDB requires a replica set with transactions. For PostgreSQL, generate and review your app's migration before deploying. The installer never runs migrations.
+
+**Custom app** — preview changes with `init --dry-run`. Use `init --manual --pages articles --layout content.sections` for your own renderer. The plugin discovers the blocks field inside tabs, groups, rows and collapsibles. The dashboard in Payload Admin lists tests by status, with links to results.
+
+Tested with the official Website template on Payload 3.96.0, Next.js 16.4.6 and MongoDB 8, and with the demo on Payload 3.94.2, Next.js 15.4.11 and PostgreSQL 17.
+
+[Setup, consent and troubleshooting](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md#install-in-an-existing-project)
 
 ## What can I test?
 
@@ -20,7 +30,7 @@ The demo uses Node.js 22, Payload 3.94.2, Next.js 15.4.11, React 19 and PostgreS
 - **Several blocks on one page.** Set a separate goal and traffic split for each test. Use [mutual exclusion groups](https://github.com/ramsomewhere/payload-block-experiments/blob/main/EDITOR-GUIDE.md#target-an-audience) to keep audiences separate.
 - **An entire page.** Enable [full-page A/B testing](#optional-native-page-variants-and-runs) to compare landing pages and review click conversion rates and lift in Payload Admin.
 
-## Configure
+## Manual configuration
 
 The host provides its page layout, block registry, authorization rules, consent and visitor identity. The example below assumes those host functions already exist. The [complete example configuration](https://github.com/ramsomewhere/payload-block-experiments/blob/main/example/model.ts) includes implementations for a multi-tenant host.
 
@@ -66,11 +76,13 @@ For a single-tenant host, omit `scopeOf`. For a multi-tenant host, use `scopeOf:
 
 | Import from | API | Runs in |
 | --- | --- | --- |
-| `payload-block-experiments` | `blockExperiments`, `pageExperiments`, `pageExperimentRuns`, types `Options`, `Scope`, `ConversionGoal`, `AnalyticsEvent`, `AnalyticsAdapter` | Payload config |
+| `payload-block-experiments` | `blockExperiments`, `pageExperiments`, `pageExperimentRuns`, `discoverLayout`, `readLayout`, types `BlockExperimentsOptions`, `Options`, `Scope`, `ConversionGoal`, `AnalyticsEvent`, `AnalyticsAdapter` | Payload config |
+| `…/adapters/mongodb` | `mongoExperimentLock` | Payload transaction on a replica set |
+| `…/next` | `renderPayloadBlocks` | Next.js Server Component |
 | `…/adapters/postgres` | `postgresExperimentLock` | Payload transaction |
 | `…/middleware` | `withBlockVisitor`, type `BlockVisitorOptions` | Next middleware |
 | `…/render` | `renderLayout`, `PageRunObservation`, type `RenderOptions` | React Server Component |
-| `…/admin` | `Panel`, `RowAction`, `PageRunPanel`, bundled CSS | Payload Admin |
+| `…/admin` | `ExperimentsDashboard`, `Panel`, `RowAction`, `PageRunPanel`, bundled CSS | Payload Admin |
 | `…/analytics` | `segmentAnalytics`, `segmentHTTP`, `flushAnalytics` | Server and delivery worker |
 | `…/goals` | `recordBusinessGoal` | Confirmed server-side business operation |
 | `…/core` | Block and page-run types, collection slugs, assignment and eligibility | Server |
@@ -79,7 +91,7 @@ Replace `…` with `payload-block-experiments`. For personalized page requests, 
 
 ## Analytics
 
-The admin reads the PostgreSQL event ledger; no external provider is required. Leave `options.analytics` unset for fully self-hosted measurement, attribution and reports. To forward accepted events to any destination, implement the exported `AnalyticsAdapter` interface with `record(event): Promise<void>`. Segment is only an optional example adapter, not part of the experiment engine. Set `delivery: 'queued'` and schedule `flushAnalytics` to keep network delivery outside the visitor request. When using Segment, reuse the host's consented anonymous ID through `analyticsIdentity`.
+The admin reads the local event ledger. External providers are optional. Leave `options.analytics` unset for fully self-hosted measurement, attribution and reports. To forward accepted events to any destination, implement the exported `AnalyticsAdapter` interface with `record(event): Promise<void>`. Segment is only an optional example adapter, not part of the experiment engine. Set `delivery: 'queued'` and schedule `flushAnalytics` to keep network delivery outside the visitor request. When using Segment, reuse the host's consented anonymous ID through `analyticsIdentity`.
 
 ```ts
 import { segmentAnalytics } from 'payload-block-experiments/analytics'

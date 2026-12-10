@@ -4,6 +4,8 @@ The verification suite exercises the optimized Next.js server, PostgreSQL 17 and
 
 | Scenario | Observed behavior |
 | --- | --- |
+| Official Website | The packaged installer runs twice against Website from Payload 3.96.0. Next.js 16.4.6 builds with MongoDB 8 on a replica set. Chromium creates a test from a CTA, previews B and checks assignment across the homepage and a slug, consented measurement, the dashboard and the released winner. |
+| Dashboard | Two tenants have distinct records. Search, status filters, links and access checks are exercised. Past page runs link to read-only results. |
 | Create from an existing block | In Chromium, an editor cancels one creation, confirms the next, edits B twice in the same session and verifies both saves through the API. The existing public page retains its content while the editor works on the draft. |
 | Assign and reuse | A page contains two independent experiments and a child page contains two placements of one of them. Two browser profiles receive different variants and retain their assignments on reload and Next.js link navigation. |
 | Block support and context | The example renders text, a populated article relationship and a generic booking CTA using page context. A test adds a fourth block and checks its native variant and fallback schemas plus the host renderer. |

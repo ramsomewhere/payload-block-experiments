@@ -16,7 +16,8 @@
     "generate:importmap": "payload generate:importmap",
     "migrate:create": "payload migrate:create",
     "migrate": "payload migrate",
-    "test": "node --import tsx --test tests/core.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts tests/cli.test.mjs",
+    "test:website": "node scripts/test-website.mjs",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "seed": "node --import tsx example/seed.ts",
@@ -38,7 +39,7 @@
     "react": "19.1.10",
     "react-dom": "19.1.10",
     "sharp": "0.34.3",
-    "payload-block-experiments": "0.1.1"
+    "payload-block-experiments": "0.2.0"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

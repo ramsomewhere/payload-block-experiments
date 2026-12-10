@@ -66,6 +66,12 @@ export function withBlockVisitor(
     if (value != null) headers.set(name, value)
   }
   headers.set('x-ab-visitor', visitor)
+  const params = req.nextUrl.searchParams
+  const preview = params.get('preview') === '1'
+  for (const key of ['experiment', 'variant']) {
+    const value = params.get(key)
+    headers.set('x-ab-preview-' + key, preview && value && /^[a-zA-Z0-9_-]{1,128}$/.test(value) ? value : '')
+  }
   headers.set('x-ab-page-test', pageExperiment ? '1' : '0')
   headers.set('x-ab-page-variant', pageVariant ? '1' : '0')
   headers.set('x-ab-page-run', pageRun?.runID || '')

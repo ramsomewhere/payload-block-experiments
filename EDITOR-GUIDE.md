@@ -2,6 +2,10 @@
 
 This guide follows a booking link from its first draft to a shared winner. Start with the [demo setup](docs/integration.md#run-the-demo) or use an existing page in a project with [Payload Block Experiments](README.md) installed.
 
+## Find an experiment
+
+Open the Payload dashboard and look for **Experiments**. Search by name or goal and use the status filters. Selecting a past page run opens its own results. Only the current run can change traffic. On the official Website template, open **Pages**, choose a page, then open **Content** and expand a block. The generated **Link clicked** goal measures clicks on CMS links within that experiment.
+
 ## Create a test from an existing block
 
 1. Open a page in the admin and save any pending changes as a draft. On the block you want to test, click **Create experiment from this block**. Confirm to replace that block in the draft. Cancel to leave it in place.
@@ -17,7 +21,7 @@ Open both URLs in the same private browser window. You will see the same variant
 
 ## Read the results
 
-Open the experiment and click **Refresh results**. **Traffic** shows the configured allocation. **Visitors** counts unique visitors per variant. An exposure is recorded when a visitor with consent sees the block in an active tab or interacts with its goal. Each visitor contributes at most one exposure per placement over the life of the experiment. Seeing two placements can count as two exposures from one visitor.
+Open the experiment and click **Refresh results**. **Traffic** shows the configured allocation. **Exposed visitors** counts distinct visitors with a recorded exposure per variant. Traffic allocation alone does not count as an exposure. An exposure is recorded when a visitor with consent sees the block in an active tab or interacts with its goal. Each visitor contributes at most one exposure per placement over the life of the experiment. Seeing two placements can count as two exposures from one visitor.
 
 The demo goal is **Booking link click**. The click is attributed to the placement containing the link. Each visitor contributes at most one conversion per placement. One conversion from two exposures gives a rate of 50%. A dash means there is no denominator. If the query fails, the panel displays **Results unavailable**.
 

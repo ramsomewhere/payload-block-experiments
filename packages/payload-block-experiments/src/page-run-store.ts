@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { sql, type PostgresAdapter } from '@payloadcms/db-postgres'
+import { pageRunDashboard } from './dashboard.js'
+import { isMongo, mongoMetrics } from './mongodb.js'
+import { pageRunMetrics } from './postgres.js'
 import type { CollectionConfig, CollectionSlug, PayloadRequest, Plugin, Where } from 'payload'
 import { pseudonym, refID, verifyPageRunTicket } from './core.js'
 import { summarizeExperiment } from './statistics.js'
@@ -68,6 +70,7 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
     }
     const collection: CollectionConfig = {
       slug: pageRunCollection,
+      custom: { pageRunDashboard: pageRunDashboard({ ...opt, canManagePage }) },
       admin: { hidden: true },
       access: { read: deny, create: deny, update: deny, delete: deny },
       fields: [
@@ -293,20 +296,10 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
           const stored = found.docs[0] as unknown as StoredRun | undefined
           if (!stored) fail('Run not found', 404)
           await authorizeRun(req, stored)
-          const adapter = req.payload.db as unknown as PostgresAdapter
-          const ledger = (adapter.tables as any).page_run_observations
-          if (!ledger) throw Error('Missing page-run observations table')
-          const result = await adapter.drizzle.execute(sql`
-            select variant,
-              count(*) filter (where kind='exposure')::int as exposures,
-              count(*) filter (where kind='conversion')::int as conversions,
-              count(distinct visitor) filter (where kind='exposure')::int as visitors,
-              count(distinct visitor) filter (where kind='conversion')::int as "convertedVisitors"
-            from ${ledger}
-            where run_i_d=${stored.runID}
-            group by variant
-          `)
-          const byVariant = new Map(result.rows.map((row: any) => [String(row.variant), row]))
+          const rows = isMongo(req)
+            ? await mongoMetrics(req, stored.runID, pageRunEvents)
+            : await pageRunMetrics(req, stored.runID)
+          const byVariant = new Map(rows.map((row: any) => [String(row.variant), row]))
           const counts = stored.snapshot.variants.map(v => {
             const row = byVariant.get(v.id) as any
             return {

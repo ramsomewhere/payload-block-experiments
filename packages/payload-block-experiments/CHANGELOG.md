@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Added an interactive installer and a read-only setup check. The official Website starter includes a ready-to-use integration for CMS links, block rendering and authenticated preview.
+- Added schema discovery and support for layouts inside tabs, groups, rows and collapsibles. Existing explicit registries remain supported.
+- Added a MongoDB adapter for transactional replica sets alongside PostgreSQL, and support for Next.js 16 proxy files.
+- Added a searchable Payload dashboard for block experiments and optional page runs. Reports distinguish exposed visitors from allocated traffic and indicate unavailable metrics.
+- Existing integrations should regenerate their admin import map and types. Review the integration guide before enabling new modules.
+
 ## 0.1.1
 
 - Added a step-by-step A/B test for a booking link and guidance on choosing between block and full-page experiments.

@@ -1,7 +1,7 @@
 {
   "name": "payload-block-experiments",
-  "version": "0.1.1",
-  "description": "A/B testing plugin for Payload CMS and Next.js. Split test blocks or entire pages, track conversions and compare results in Payload Admin with PostgreSQL.",
+  "version": "0.2.0",
+  "description": "A/B testing plugin for Payload CMS and Next.js. Test blocks or pages, track conversions and compare variants in Payload Admin with MongoDB or PostgreSQL.",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
@@ -31,13 +31,15 @@
     "analytics",
     "self-hosted",
     "nextjs",
-    "postgresql"
+    "postgresql",
+    "mongodb"
   ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "bin",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -77,6 +79,14 @@
     "./adapters/postgres": {
       "types": "./dist/adapters/postgres.d.ts",
       "import": "./dist/adapters/postgres.js"
+    },
+    "./next": {
+      "types": "./dist/next.d.ts",
+      "import": "./dist/next.js"
+    },
+    "./adapters/mongodb": {
+      "types": "./dist/adapters/mongodb.d.ts",
+      "import": "./dist/adapters/mongodb.js"
     }
   },
   "scripts": {
@@ -86,13 +96,25 @@
   "peerDependencies": {
     "payload": "^3.94.2",
     "@payloadcms/ui": "^3.94.2",
-    "next": "^15.4.11",
+    "next": "^15.4.11 || ^16.4.6",
     "react": "^19.0.0",
-    "@payloadcms/db-postgres": "^3.94.2"
+    "@payloadcms/db-postgres": "^3.94.2",
+    "@payloadcms/db-mongodb": "^3.94.2"
   },
   "devDependencies": {
     "typescript": "5.9.2",
     "@types/node": "22.18.0",
     "@types/react": "19.1.14"
+  },
+  "bin": {
+    "payload-block-experiments": "bin/cli.mjs"
+  },
+  "peerDependenciesMeta": {
+    "@payloadcms/db-postgres": {
+      "optional": true
+    },
+    "@payloadcms/db-mongodb": {
+      "optional": true
+    }
   }
 }
