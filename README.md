@@ -2,7 +2,9 @@
 
 Run A/B tests on individual blocks in Payload CMS. Two experiments can share a page, and one experiment can appear on several pages. Each visitor keeps their assignment wherever the experiment appears. Editors choose a winner once, then detach individual placements when they need independent content.
 
-![Payload Admin showing traffic allocation, variant results and linked pages](docs/assets/experiment-results.png)
+**Watch the demo (1:24)** — Turn a booking button into an A/B test, compare variants on desktop and mobile, and release a winner across two pages. Automated browser sessions generated the demo results.
+
+https://github.com/user-attachments/assets/8480bf19-821e-4a82-ac37-8659be9d7f17
 
 [Installation](#installation) · [Integration guide](docs/integration.md) · [Editor guide](EDITOR-GUIDE.md) · [Package API](packages/payload-block-experiments/README.md) · [Changelog](packages/payload-block-experiments/CHANGELOG.md)
 
@@ -46,6 +48,8 @@ Run results are exploratory visitor-level estimates with pointwise 95% intervals
 ### Block experiment results
 
 The block experiment panel also includes an at-a-glance summary for unique visitors, exposures, conversions and visitor conversion rate, above the detailed per-variant report. The existing side-by-side preview, linked-page breakdown, statistical analysis, release history and lifecycle controls remain available.
+
+![Payload Admin showing traffic allocation, variant results and linked pages](docs/assets/experiment-results.png)
 
 ### Full-page experiment setup
 
