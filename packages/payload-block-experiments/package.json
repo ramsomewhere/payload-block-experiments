@@ -1,7 +1,7 @@
 {
   "name": "payload-block-experiments",
-  "version": "0.1.0",
-  "description": "Reusable block-level A/B experiments for Payload CMS, Next.js and PostgreSQL.",
+  "version": "0.1.1",
+  "description": "A/B testing plugin for Payload CMS and Next.js. Split test blocks or entire pages, track conversions and compare results in Payload Admin with PostgreSQL.",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
@@ -17,13 +17,21 @@
     "url": "https://github.com/ramsomewhere/payload-block-experiments/issues"
   },
   "keywords": [
+    "payload",
+    "payloadcms",
     "payload-cms",
     "payload-plugin",
     "ab-testing",
+    "a/b testing",
+    "ab testing",
+    "split-testing",
+    "experimentation",
     "block-experiments",
+    "conversion-tracking",
+    "analytics",
+    "self-hosted",
     "nextjs",
-    "postgresql",
-    "analytics"
+    "postgresql"
   ],
   "type": "module",
   "main": "./dist/index.js",

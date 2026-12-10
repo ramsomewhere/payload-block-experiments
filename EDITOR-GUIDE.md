@@ -1,4 +1,6 @@
-# Testing a block in Payload
+# How to A/B test a block in Payload CMS
+
+This guide follows a booking link from its first draft to a shared winner. Start with the [demo setup](docs/integration.md#run-the-demo) or use an existing page in a project with [Payload Block Experiments](README.md) installed.
 
 ## Create a test from an existing block
 

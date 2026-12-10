@@ -1,14 +1,29 @@
-# Payload Block Experiments
+# Payload Block Experiments — A/B testing for Payload CMS
 
 [![npm version](https://img.shields.io/npm/v/payload-block-experiments)](https://www.npmjs.com/package/payload-block-experiments)
 
-Run A/B tests on individual blocks in Payload CMS. Two experiments can share a page, and one experiment can appear on several pages. Each visitor keeps their assignment wherever the experiment appears. Editors choose a winner once, then detach individual placements when they need independent content.
+Payload Block Experiments is an open-source **A/B testing plugin for Payload CMS 3 and Next.js**. Turn an existing block into a split test, edit both variants in Payload Admin and track conversions in PostgreSQL. You can also test entire pages.
+
+Use one experiment for a booking button across several pages. Each visitor sees the same variant wherever that experiment appears. When you choose a winner, every linked page picks it up on the next request.
+
+<a id="demo"></a>
 
 **Watch the demo (1:24)** — Turn a booking button into an A/B test, compare variants on desktop and mobile, and release a winner across two pages. Automated browser sessions generated the demo results.
 
 https://github.com/user-attachments/assets/8480bf19-821e-4a82-ac37-8659be9d7f17
 
 [Installation](#installation) · [Integration guide](docs/integration.md) · [Editor guide](EDITOR-GUIDE.md) · [Package API](packages/payload-block-experiments/README.md) · [Changelog](packages/payload-block-experiments/CHANGELOG.md)
+
+## How to A/B test a block in Payload CMS
+
+Try this example in the [local demo](docs/integration.md#run-the-demo). The question is whether changing the booking link from “Open bookings” to “Check availability” gets more visitors to click.
+
+1. In Payload Admin, open **Main page** and select **Create experiment from this block** on the booking block. Open the experiment.
+2. Keep the original label in A and enter “Check availability” in B. Set each variant to 50% and select **Booking link click** as the goal.
+3. Save, compare the desktop and mobile previews, activate the experiment and publish the page draft.
+4. Open `/demo` in a private window, allow analytics and click the booking link. In **Experiment results**, refresh the report to see the exposure and conversion for the assigned variant.
+
+This goal counts clicks. To measure completed bookings, [record a business goal](docs/integration.md#conversion-goals) after your server confirms the booking. The [editor guide](EDITOR-GUIDE.md#reuse-the-test-and-see-it-as-a-visitor) shows how to reuse the test on another page.
 
 ## What editors can do
 
@@ -19,7 +34,16 @@ https://github.com/user-attachments/assets/8480bf19-821e-4a82-ac37-8659be9d7f17
 - Choose a winner, review the release history, or convert a single placement into a regular block.
 - Optionally run full-page experiments with native page variants, consent-aware visitor measurement, conversion reporting, pause/resume and winner release.
 
-![Side-by-side previews of two variants of a demo page](docs/assets/compare-variants.png)
+![Payload Admin comparing two variants of a booking block side by side](docs/assets/compare-variants.png)
+
+## Block or full-page A/B testing?
+
+| What you want to test | What to enable | What you can measure |
+| --- | --- | --- |
+| A headline, call to action or other block across one or more pages | [Block experiments](docs/integration.md#integrate-the-plugin) | Clicks and server-confirmed outcomes, including conversions on a later page |
+| A different layout or a complete landing page | [Page variants and experiment runs](docs/page-experiment-runs.md) | Clicks, visitor conversion rates and lift for each page variant |
+
+Both modes use your own PostgreSQL database. You can run multiple block tests on one page and [keep their audiences separate](EDITOR-GUIDE.md#target-an-audience). External analytics services and multi-tenancy are optional.
 
 ## Generic configuration
 
@@ -86,7 +110,7 @@ yarn pack:plugin
 Copy the resulting tarball into your app’s `vendor/` directory and install it from the app root.
 
 ```sh
-yarn add file:./vendor/payload-block-experiments-0.1.0.tgz
+yarn add file:./vendor/payload-block-experiments-0.1.1.tgz
 ```
 
 </details>

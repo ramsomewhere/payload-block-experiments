@@ -38,7 +38,7 @@
     "react": "19.1.10",
     "react-dom": "19.1.10",
     "sharp": "0.34.3",
-    "payload-block-experiments": "0.1.0"
+    "payload-block-experiments": "0.1.1"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

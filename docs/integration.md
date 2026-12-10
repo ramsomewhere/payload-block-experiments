@@ -1,4 +1,4 @@
-# Integration guide
+# A/B testing with Payload CMS, Next.js and PostgreSQL
 
 Run independent A/B tests inside a Payload page layout. Editors can turn an existing block into an experiment, reuse it on other pages, choose one winner for every placement, and detach an individual placement as a regular block. The repository includes a TypeScript plugin, a working Payload Admin and Next.js App Router demo, PostgreSQL migrations and regression tests.
 
@@ -25,7 +25,7 @@ Sign in at `/admin` with `admin@example.test` and the value of `DEMO_PASSWORD`. 
 
 ## Integrate the plugin
 
-1. Install the compiled tarball using the [installation guide](../README.md#installation). The demo resolves the same public exports through a Yarn workspace.
+1. Run `npm install payload-block-experiments` in your Payload app. See the [installation guide](../README.md#installation) for the tested versions and local tarball option. The demo resolves the same public exports through a Yarn workspace.
 2. Register `blockExperiments(options)` in `payload.config.ts`. See `example/model.ts` for the block registry, access rules and PostgreSQL transaction lock. Supply a draft-enabled page collection and the name of its top-level blocks field. Use the same registry as the layout. The example batches all distinct experiment reads per layout. Variants and fallbacks use the registered block definitions and the plugin adds editorial actions to page rows.
 3. The package registers its admin components by public import path. Override `components.row` and `components.panel` for custom components. Generate types, the import map and a migration for your host project. Its schema depends on the host's blocks, relationships and collections. The demo migrations belong to the example database.
 4. Use `withBlockVisitor` on personalized requests. For a route that can render without request-specific data, skip the helper or pass `{ personalized: false }`. Keep the host's authentication, redirects and other routing rules. In the Server Component, call `renderLayout` with the page ID, visitor and renderer you use for regular blocks. The renderer does not need scope arguments; the selected experiment carries its optional tenant scope. The optional `preload` callback receives the selected blocks before rendering.

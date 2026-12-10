@@ -1,6 +1,8 @@
-# payload-block-experiments
+# Payload Block Experiments — A/B testing for Payload CMS
 
-Block-level A/B testing plus optional full-page experiments for Payload CMS v3, Next.js App Router and PostgreSQL. Reuse block experiments across pages, or run immutable page-level tests with consent-aware visitor measurement and winner release.
+`payload-block-experiments` is a self-hosted A/B testing plugin for Payload CMS 3 and the Next.js App Router. Editors can split test an existing block, compare variants on desktop and mobile, and roll out a winner across linked pages. Results stay in your PostgreSQL database unless you configure external analytics.
+
+[Watch the 84-second demo](https://github.com/ramsomewhere/payload-block-experiments#demo) · [Test a booking link](https://github.com/ramsomewhere/payload-block-experiments#how-to-ab-test-a-block-in-payload-cms) · [Integration guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md)
 
 ## Install
 
@@ -10,11 +12,13 @@ Install [payload-block-experiments from npm](https://www.npmjs.com/package/paylo
 npm install payload-block-experiments
 ```
 
-The host app must provide the peer dependencies listed in `package.json`. For a tarball built from the repository, install the local file.
+The demo uses Node.js 22, Payload 3.94.2, Next.js 15.4.11, React 19 and PostgreSQL 17 with `@payloadcms/db-postgres`. See the [peer dependencies](https://github.com/ramsomewhere/payload-block-experiments/blob/main/packages/payload-block-experiments/package.json) for supported versions.
 
-```sh
-yarn add file:./vendor/payload-block-experiments-0.1.0.tgz
-```
+## What can I test?
+
+- **One block across several pages.** Try different calls to action or headlines. Visitors keep the same variant across placements of the same experiment. Compare conversions by page or placement and release a winner once.
+- **Several blocks on one page.** Set a separate goal and traffic split for each test. Use [mutual exclusion groups](https://github.com/ramsomewhere/payload-block-experiments/blob/main/EDITOR-GUIDE.md#target-an-audience) to keep audiences separate.
+- **An entire page.** Enable [full-page A/B testing](#optional-native-page-variants-and-runs) to compare landing pages and review click conversion rates and lift in Payload Admin.
 
 ## Configure
 
@@ -28,7 +32,6 @@ import { analyticsConsent, visitorId } from './host'
 
 const options = {
   // For a single-tenant app, omit scopeOf and the plugin hides Tenant in the admin.
-  // For a multi-tenant app, return the page's tenant:
   // Single-tenant authorization defaults apply; override them for finer permissions.
   pages: 'pages',
   layout: 'layout',
@@ -112,8 +115,8 @@ plugins: [
 ```
 
 
-The feature is opt-in in the demo through `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review and apply `migrations/20261209_000001_page_experiment_runs.ts`, regenerate Payload types and the import map, and run the migration/browser checks before enabling it in another host. See the [page run guide](../../docs/page-experiment-runs.md).
+The feature is opt-in in the demo through `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review and apply `migrations/20261209_000001_page_experiment_runs.ts`, regenerate Payload types and the import map, and run the migration/browser checks before enabling it in another host. See the [page run guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/page-experiment-runs.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/ramsomewhere/payload-block-experiments/blob/main/LICENSE)
