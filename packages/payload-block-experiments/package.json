@@ -1,0 +1,90 @@
+{
+  "name": "payload-block-experiments",
+  "version": "0.1.0",
+  "description": "Reusable block-level A/B experiments for Payload CMS, Next.js and PostgreSQL.",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ramsomewhere/payload-block-experiments.git",
+    "directory": "packages/payload-block-experiments"
+  },
+  "homepage": "https://github.com/ramsomewhere/payload-block-experiments#readme",
+  "bugs": {
+    "url": "https://github.com/ramsomewhere/payload-block-experiments/issues"
+  },
+  "keywords": [
+    "payload-cms",
+    "payload-plugin",
+    "ab-testing",
+    "block-experiments",
+    "nextjs",
+    "postgresql",
+    "analytics"
+  ],
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./admin": {
+      "types": "./dist/admin.d.ts",
+      "import": "./dist/admin.js"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "import": "./dist/middleware.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "import": "./dist/core.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js"
+    },
+    "./goals": {
+      "types": "./dist/goals.d.ts",
+      "import": "./dist/goals.js"
+    },
+    "./adapters/postgres": {
+      "types": "./dist/adapters/postgres.d.ts",
+      "import": "./dist/adapters/postgres.js"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "peerDependencies": {
+    "payload": "^3.94.2",
+    "@payloadcms/ui": "^3.94.2",
+    "next": "^15.4.11",
+    "react": "^19.0.0",
+    "@payloadcms/db-postgres": "^3.94.2"
+  },
+  "devDependencies": {
+    "typescript": "5.9.2",
+    "@types/node": "22.18.0",
+    "@types/react": "19.1.14"
+  }
+}

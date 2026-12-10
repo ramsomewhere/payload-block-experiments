@@ -1,0 +1,101 @@
+# Payload Block Experiments
+
+Run A/B tests on individual blocks in Payload CMS. Two experiments can share a page, and one experiment can appear on several pages. Each visitor keeps their assignment wherever the experiment appears. Editors choose a winner once, then detach individual placements when they need independent content.
+
+![Payload Admin showing traffic allocation, variant results and linked pages](docs/assets/experiment-results.png)
+
+[Installation](#installation) · [Integration guide](docs/integration.md) · [Editor guide](EDITOR-GUIDE.md) · [Package API](packages/payload-block-experiments/README.md) · [Changelog](packages/payload-block-experiments/CHANGELOG.md)
+
+## What editors can do
+
+- Start a test from an existing block in a page draft. Edit the variants with the host's native block fields.
+- Reuse the same experiment on other pages. Review affected pages before applying a shared change.
+- Compare variants side by side at mobile and desktop widths. Authenticated previews are excluded from the results.
+- Read exposure and conversion counts per variant, page and placement. The report shows both conversion denominators.
+- Choose a winner, review the release history, or convert a single placement into a regular block.
+- Optionally run full-page experiments with native page variants, consent-aware visitor measurement, conversion reporting, pause/resume and winner release.
+
+![Side-by-side previews of two variants of a demo page](docs/assets/compare-variants.png)
+
+## Generic configuration
+
+The plugin is not tied to a particular business model. Conversion goals are registered in your application through `options.goals`; editors choose from that list when creating an experiment. Click goals use `data-ab-goal`, while business goals are recorded only from trusted server-side success handlers. Goal keys are text-backed, so adding a new goal does not require a database enum migration.
+
+Tenant scoping is optional. Omit `scopeOf` for a single-tenant application and the Tenant field is hidden. For multi-tenant applications, return `{ tenant: page.tenant }` from `scopeOf`. There is no Location field or location-specific scope.
+
+Block experiments require a host page collection and its blocks layout. Full-page variants are a separate optional module: add `pageExperiments(options)` only if you want page-level A/B tests, and add `pageExperimentRuns(options)` only if you also need immutable runs and page-level reporting.
+
+## Payload Admin UI
+
+The editor experience is designed around the work editors actually do: create variants, understand how traffic is split, monitor outcomes and release a winner without leaving Payload.
+
+### Page variants
+
+The redesigned **Page variants** panel puts the original page and its control allocation first, followed by at-a-glance variant counts, a live traffic distribution bar and linked variant cards. Each card shows its publication state, saved traffic weight and live allocation. Draft variants remain clearly distinct from variants receiving traffic.
+
+![Redesigned Page variants dashboard in Payload Admin, showing the original page, traffic allocation and variant cards](docs/assets/page-variants-panel.png)
+
+### Experiment runs
+
+The **Experiment runs** dashboard makes an active test easier to monitor. It summarizes unique visitors, visible exposures, converted visitors and visitor conversion rate, then breaks performance down by variant with conversion rate, absolute lift, relative lift and confidence intervals. Pause/resume and winner release actions are grouped in a dedicated traffic-controls area.
+
+![Redesigned Page experiment runs dashboard in Payload Admin, showing run status, KPI cards, traffic allocation and per-variant performance](docs/assets/page-run-panel.png)
+
+Run results are exploratory visitor-level estimates with pointwise 95% intervals; repeated looks and multiple comparisons are not adjusted. They must not be used as an automatic winner rule. Measurement requires analytics consent and a visible page. Click conversions are deduplicated and attributed only after an exposure. Confirmed business conversions require a trusted server-side integration.
+
+### Block experiment results
+
+The block experiment panel also includes an at-a-glance summary for unique visitors, exposures, conversions and visitor conversion rate, above the detailed per-variant report. The existing side-by-side preview, linked-page breakdown, statistical analysis, release history and lifecycle controls remain available.
+
+### Full-page experiment setup
+
+`pageExperiments(options)` adds native page variants to the existing Pages collection. Editors can duplicate an original page, edit each variant with regular Payload fields, and publish it with a traffic percentage. The original receives the remaining traffic.
+
+The optional `pageExperimentRuns(options)` plugin snapshots the published allocation into an immutable run. Editors can choose a conversion goal and attribution window, then start, pause, resume or finish the run and release a winner. Page-run persistence is opt-in in the demo with `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Apply the included migration and regenerate Payload types/import map before enabling it in another host. See the [page-run guide](docs/page-experiment-runs.md).
+
+## Installation
+
+Once the first npm release is available, install it with `npm install payload-block-experiments`. Build a tarball from a checkout to use the current code. Full-page run persistence is opt-in through `pageExperimentRuns(options)` and `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review the migration and [page-run guide](docs/page-experiment-runs.md) before enabling it.
+
+```sh
+nvm use
+corepack enable
+yarn install --frozen-lockfile
+yarn pack:plugin
+```
+
+Copy the resulting file into your app (for example, under `vendor/`) and install it:
+
+```sh
+yarn add file:./vendor/payload-block-experiments-0.1.0.tgz
+```
+
+The tested host uses Node 22, Payload 3.94.2, Next.js App Router 15.4.11, React 19 and PostgreSQL 17. The plugin includes its admin CSS and TypeScript declarations. It uses the host's Payload, React, Next.js and PostgreSQL adapter installations.
+
+### Wire it into your app
+
+1. Register `blockExperiments(options)` with the same blocks as your draft-enabled page layout. Supply the host's permission rules, consent lookup, visitor lookup and conversion goals. [Working options](example/model.ts) · [Payload config](payload.config.ts)
+2. Run `yarn payload generate:types`, `yarn payload generate:importmap` and `yarn payload migrate:create add_block_experiments`. Review and apply your host migration with `yarn payload migrate`.
+3. Apply `withBlockVisitor` on public content routes. Pass the visitor ID and page context into `renderLayout` in the Server Component. Provide the existing block renderer and a batched loader that honors public or authenticated preview access. [Middleware](middleware.ts) · [Server-rendered page](app/%28site%29/%5B%5B...slug%5D%5D/page.tsx)
+4. Connect a goal to an actual interaction. Use `data-ab-goal` for a click or `recordBusinessGoal` for a confirmed server event. The admin reads PostgreSQL results. Supply a custom analytics adapter to forward accepted events to Segment or another destination. [Analytics integration](docs/integration.md#optional-external-analytics-adapters)
+
+The demo uses the native `pageExperiments(options)` plugin for full-page variant authoring and `pageExperimentRuns(options)` for immutable runs, page-level exposure/conversion measurement, results and lifecycle controls. See the [legacy page schema and cutover notes](docs/integration.md#native-page-level-ab-authoring) for existing installations. Page-run persistence is opt-in and currently supports consented click goals; confirmed business goals need a trusted server-side adapter. Block assignments are resolved by the layout renderer, so the number of page documents stays the same as you add block experiments.
+
+## Try the demo
+
+Follow the [database and demo setup](docs/integration.md#run-the-demo), sign in to `/admin`, then open `/demo` and `/demo/sub` as a visitor. The [editor guide](EDITOR-GUIDE.md) walks through creation, preview, measurement, choosing a winner and detaching a placement.
+
+## Develop and verify
+
+| Command | Purpose |
+| --- | --- |
+| `yarn build:plugin` | Compile the plugin, declarations and admin CSS. Run after editing package source. |
+| `yarn test:package` | Pack and install the archive in a fresh consumer, then verify runtime exports and TypeScript resolution. |
+| `yarn typecheck && yarn test && yarn build` | Check the host, run unit tests and build the production app. |
+| `yarn test:e2e` | Exercise the editor and visitor flows against a seeded, running demo. |
+
+The reusable code lives in [packages/payload-block-experiments](packages/payload-block-experiments). The app, example blocks and database migrations at the repository root form the integration fixture. See [verification](VERIFICATION.md) for coverage and [maintainer instructions](docs/releasing.md) for building and verifying a release.
+
+## License
+
+[MIT](LICENSE)

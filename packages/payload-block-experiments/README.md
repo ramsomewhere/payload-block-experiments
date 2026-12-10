@@ -1,0 +1,113 @@
+# payload-block-experiments
+
+Block-level A/B testing plus optional full-page experiments for Payload CMS v3, Next.js App Router and PostgreSQL. Reuse block experiments across pages, or run immutable page-level tests with consent-aware visitor measurement and winner release.
+
+## Install
+
+Install the published package with `npm install payload-block-experiments` once the first release is available. The host app must provide the peer dependencies listed in `package.json`. For a tarball built from the repository, install the local file.
+
+```sh
+yarn add file:./vendor/payload-block-experiments-0.1.0.tgz
+```
+
+## Configure
+
+The host provides its page layout, block registry, authorization rules, consent and visitor identity. The example below assumes those host functions already exist. The [complete example configuration](https://github.com/ramsomewhere/payload-block-experiments/blob/main/example/model.ts) includes implementations for a multi-tenant host.
+
+```ts
+import { blockExperiments, type Options } from 'payload-block-experiments'
+import { postgresExperimentLock } from 'payload-block-experiments/adapters/postgres'
+import { blocks } from './blocks'
+import { analyticsConsent, visitorId } from './host'
+
+const options = {
+  // For a single-tenant app, omit scopeOf and the plugin hides Tenant in the admin.
+  // For a multi-tenant app, return the page's tenant:
+  // Single-tenant authorization defaults apply; override them for finer permissions.
+  pages: 'pages',
+  layout: 'layout',
+  blocks,
+  goals: [
+    { value: 'primary-cta', label: 'Primary CTA clicked', source: 'click' },
+    { value: 'signup-completed', label: 'Signup completed', source: 'business' },
+  ],
+  lock: postgresExperimentLock,
+  consent: analyticsConsent,
+  visitor: visitorId,
+} satisfies Options
+
+// Add to the plugins array in buildConfig(...).
+export const experiments = blockExperiments(options)
+```
+
+For a single-tenant app, omit `scopeOf`: no Tenant field is added to the experiment form and authorization callbacks are optional. By default, authenticated users can manage experiments (subject to host page access), and anonymous users can read deliverable experiments only. Supply custom callbacks for finer editorial permissions. For a multi-tenant app, return `{ tenant: page.tenant }` from `scopeOf` and supply `manageAccess`, `readAccess`, `canManage`, `canManagePage` and `canPlace`; the optional Tenant field is available, and the default selector shows that tenant's experiments plus explicitly unscoped global experiments. There is no Location concept in the plugin. Supply `selectionFilter` if your host stores tenant scope differently. The plugin registers `RowAction`, `GoalField` and `Panel` by package path. Regenerate Payload's import map and types, create a migration against your schema, review it and apply it before starting the app.
+
+## Conversion goals
+
+Goals are registered once in `options.goals`, not created separately in the admin for every experiment. Editors choose one of the registered goals when they create an experiment. Goal keys are stored as text, so adding or renaming a goal in your application configuration does not require a Postgres enum migration.
+
+- **Click goal**: add `data-ab-goal="primary-cta"` to a link or button. The plugin records a consenting visitor's interaction after an exposure.
+- **Business goal**: call `recordBusinessGoal` only from a trusted server-side success path, after the signup, purchase, booking or other business action is confirmed. A click is not proof that the business action completed.
+
+The goal selector labels each option as Click or Server-confirmed and shows its configured description. Page runs currently accept click goals; block experiments support both.
+
+For a single-tenant host, omit `scopeOf`. For a multi-tenant host, use `scopeOf: (page) => ({ tenant: page.tenant })`. The tenant value is optional; the plugin does not require a multi-tenant model.
+
+## Public entry points
+
+| Import from | API | Runs in |
+| --- | --- | --- |
+| `payload-block-experiments` | `blockExperiments`, `pageExperiments`, `pageExperimentRuns`, types `Options`, `Scope`, `ConversionGoal`, `AnalyticsEvent`, `AnalyticsAdapter` | Payload config |
+| `…/adapters/postgres` | `postgresExperimentLock` | Payload transaction |
+| `…/middleware` | `withBlockVisitor`, type `BlockVisitorOptions` | Next middleware |
+| `…/render` | `renderLayout`, `PageRunObservation`, type `RenderOptions` | React Server Component |
+| `…/admin` | `Panel`, `RowAction`, `PageRunPanel`, bundled CSS | Payload Admin |
+| `…/analytics` | `segmentAnalytics`, `segmentHTTP`, `flushAnalytics` | Server and delivery worker |
+| `…/goals` | `recordBusinessGoal` | Confirmed server-side business operation |
+| `…/core` | Block and page-run types, collection slugs, assignment and eligibility | Server |
+
+Replace `…` with `payload-block-experiments`. For personalized page requests, use `withBlockVisitor` and pass the visitor ID, authenticated preview state, consent preference and page context into the renderer. Use a batched loader for shared experiments. For routes known to render without personal data, skip the helper or pass `withBlockVisitor(request, null, { personalized: false })` to leave the host's caching behavior in place. Keep visitor-specific request APIs in a dynamic render path and honor `private, no-store` for its HTML and RSC responses.
+
+## Analytics
+
+The admin reads the PostgreSQL event ledger; no external provider is required. Leave `options.analytics` unset for fully self-hosted measurement, attribution and reports. To forward accepted events to any destination, implement the exported `AnalyticsAdapter` interface with `record(event): Promise<void>`. Segment is only an optional example adapter, not part of the experiment engine. Set `delivery: 'queued'` and schedule `flushAnalytics` to keep network delivery outside the visitor request. When using Segment, reuse the host's consented anonymous ID through `analyticsIdentity`.
+
+```ts
+import { segmentAnalytics } from 'payload-block-experiments/analytics'
+
+const analytics = segmentAnalytics({
+  track: (message) => sendToSegment(message), // resolve after acknowledgment
+})
+```
+
+Assign the adapter to `options.analytics` only when external forwarding is wanted. You can optionally forward Segment events to Mixpanel, or write your own adapter for any provider. Use the configured click-goal key in `data-ab-goal`. For a confirmed business outcome, call `recordBusinessGoal` from the system that confirms it.
+
+[Integration and demo](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md) · [Editor guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/EDITOR-GUIDE.md) · [Changelog](https://github.com/ramsomewhere/payload-block-experiments/blob/main/packages/payload-block-experiments/CHANGELOG.md)
+
+
+## Optional native page variants and runs
+
+The host page collection and its blocks field (configured with `pages` and `layout`) are required by `blockExperiments(options)` because the plugin tests blocks inside that collection. Full-page A/B authoring is a separate optional module: register `pageExperiments(options)` before `blockExperiments(options)` only when you want native page variants. It requires a draft-enabled page collection with a `slug` field. Use `selectPageVariant` and `resolveBlockVisitor` from the middleware entry point for delivery. Supply a published routing manifest, canonical-path handling and cache invalidation as in the demo. Page variants use native document fields, with zero-weight drafts and a total published allocation capped at 100%.
+
+For immutable runs, register `pageExperimentRuns(options)` after `pageExperiments(options)` and before `blockExperiments(options)`. It adds private run and observation collections, authorized start/pause/resume/finish endpoints, a Page experiment runs admin panel, HMAC-signed visitor-bound tickets, consent-aware visible-page exposures, click conversions, attribution windows from 1–90 days and a results endpoint with exploratory visitor-level confidence intervals. The shared analytics worker can forward page-run events to Segment or another adapter. Business goals are deliberately rejected until a trusted server-side success callback is configured.
+
+```ts
+import {
+  blockExperiments,
+  pageExperiments,
+  pageExperimentRuns,
+} from 'payload-block-experiments'
+
+plugins: [
+  pageExperiments(options),
+  pageExperimentRuns(options), // optional: omit if you only need page variants
+  blockExperiments(options),
+]
+```
+
+
+The feature is opt-in in the demo through `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review and apply `migrations/20261209_000001_page_experiment_runs.ts`, regenerate Payload types and the import map, and run the migration/browser checks before enabling it in another host. See the [page run guide](../../docs/page-experiment-runs.md).
+
+## License
+
+[MIT](LICENSE)

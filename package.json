@@ -1,0 +1,54 @@
+{
+  "name": "payload-block-experiments-example",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "yarn@1.22.22",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "generate:types": "payload generate:types",
+    "generate:importmap": "payload generate:importmap",
+    "migrate:create": "payload migrate:create",
+    "migrate": "payload migrate",
+    "test": "node --import tsx --test tests/core.test.ts",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "seed": "node --import tsx example/seed.ts",
+    "test:migration": "node --import tsx tests/migration.ts",
+    "analytics:flush": "node --import tsx example/worker.ts",
+    "test:analytics": "node --import tsx tests/attribution.ts && node --import tsx tests/delivery.ts",
+    "build:plugin": "yarn workspace payload-block-experiments build",
+    "pack:plugin": "node scripts/pack-plugin.mjs",
+    "test:package": "node scripts/test-package.mjs",
+    "postinstall": "yarn build:plugin"
+  },
+  "dependencies": {
+    "@payloadcms/db-postgres": "3.94.2",
+    "@payloadcms/next": "3.94.2",
+    "@payloadcms/ui": "3.94.2",
+    "graphql": "16.11.0",
+    "next": "15.4.11",
+    "payload": "3.94.2",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "sharp": "0.34.3",
+    "payload-block-experiments": "0.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@types/node": "22.18.0",
+    "@types/react": "19.1.14",
+    "@types/react-dom": "19.1.9",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2"
+  },
+  "workspaces": [
+    "packages/*"
+  ]
+}

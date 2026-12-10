@@ -1,0 +1,80 @@
+name: Verify plugin
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: experiments
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d experiments" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:test@localhost:5432/experiments
+      MIGRATION_TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/rehearsal
+      PAYLOAD_SECRET: ephemeral-ci-payload-secret-for-local-fixtures
+      DEMO_PASSWORD: ephemeral-ci-editor-password
+      SEGMENT_WRITE_KEY: local-contract-fixture
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3100
+      ENABLE_PAGE_EXPERIMENT_RUNS: '1'
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable && yarn install --frozen-lockfile
+      - name: Verify generated files and package consumers
+        run: |
+          yarn generate:importmap
+          yarn generate:types
+          git diff --exit-code
+          yarn test:package
+          yarn typecheck
+          yarn test
+      - name: Build and prepare databases
+        run: |
+          yarn build
+          psql "$DATABASE_URL" -c 'CREATE DATABASE rehearsal'
+          yarn test:migration
+          yarn migrate
+          yarn seed
+      - name: Exercise the admin, public site and analytics
+        run: |
+          yarn playwright install --with-deps chromium
+          yarn start -p 3100 > "$RUNNER_TEMP/experiments-next.log" 2>&1 &
+          for attempt in {1..60}; do
+            if curl --silent --fail "$NEXT_PUBLIC_SERVER_URL/demo" >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent "$NEXT_PUBLIC_SERVER_URL/demo" >/dev/null
+          yarn test:e2e
+          AB_DELIVERY_TEST=1 yarn test:analytics
+      - name: Upload real Payload Admin screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-ui-screenshots
+          path: artifacts/screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 14
+      - run: yarn pack:plugin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: payload-block-experiments
+          path: artifacts/*.tgz
+          if-no-files-found: error
