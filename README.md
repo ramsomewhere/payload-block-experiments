@@ -1,5 +1,7 @@
 # Payload Block Experiments
 
+[![npm version](https://img.shields.io/npm/v/payload-block-experiments)](https://www.npmjs.com/package/payload-block-experiments)
+
 Run A/B tests on individual blocks in Payload CMS. Two experiments can share a page, and one experiment can appear on several pages. Each visitor keeps their assignment wherever the experiment appears. Editors choose a winner once, then detach individual placements when they need independent content.
 
 **Watch the demo (1:24)** — Turn a booking button into an A/B test, compare variants on desktop and mobile, and release a winner across two pages. Automated browser sessions generated the demo results.
@@ -59,7 +61,20 @@ The optional `pageExperimentRuns(options)` plugin snapshots the published alloca
 
 ## Installation
 
-Once the first npm release is available, install it with `npm install payload-block-experiments`. Build a tarball from a checkout to use the current code. Full-page run persistence is opt-in through `pageExperimentRuns(options)` and `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review the migration and [page-run guide](docs/page-experiment-runs.md) before enabling it.
+Install [payload-block-experiments from npm](https://www.npmjs.com/package/payload-block-experiments) in your Payload app.
+
+```sh
+npm install payload-block-experiments
+```
+
+The tested host uses Node 22, Payload 3.94.2, Next.js App Router 15.4.11, React 19 and PostgreSQL 17. The plugin includes its admin CSS and TypeScript declarations. It uses the host's Payload, React, Next.js and PostgreSQL adapter installations.
+
+Full-page run persistence is opt-in through `pageExperimentRuns(options)` and `ENABLE_PAGE_EXPERIMENT_RUNS=1`. Review the migration and [page-run guide](docs/page-experiment-runs.md) before enabling it.
+
+<details>
+<summary>Build and install a local tarball from this repository</summary>
+
+Run these commands from the repository root.
 
 ```sh
 nvm use
@@ -68,13 +83,13 @@ yarn install --frozen-lockfile
 yarn pack:plugin
 ```
 
-Copy the resulting file into your app (for example, under `vendor/`) and install it:
+Copy the resulting tarball into your app’s `vendor/` directory and install it from the app root.
 
 ```sh
 yarn add file:./vendor/payload-block-experiments-0.1.0.tgz
 ```
 
-The tested host uses Node 22, Payload 3.94.2, Next.js App Router 15.4.11, React 19 and PostgreSQL 17. The plugin includes its admin CSS and TypeScript declarations. It uses the host's Payload, React, Next.js and PostgreSQL adapter installations.
+</details>
 
 ### Wire it into your app
 

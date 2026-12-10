@@ -4,7 +4,13 @@ Block-level A/B testing plus optional full-page experiments for Payload CMS v3, 
 
 ## Install
 
-Install the published package with `npm install payload-block-experiments` once the first release is available. The host app must provide the peer dependencies listed in `package.json`. For a tarball built from the repository, install the local file.
+Install [payload-block-experiments from npm](https://www.npmjs.com/package/payload-block-experiments) in your Payload app.
+
+```sh
+npm install payload-block-experiments
+```
+
+The host app must provide the peer dependencies listed in `package.json`. For a tarball built from the repository, install the local file.
 
 ```sh
 yarn add file:./vendor/payload-block-experiments-0.1.0.tgz
