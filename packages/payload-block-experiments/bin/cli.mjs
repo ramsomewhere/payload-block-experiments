@@ -17,6 +17,7 @@ const usage = `Payload Block Experiments
   npx payload-block-experiments init [--dry-run | --yes] [--pages pages] [--layout content.layout]
   npx payload-block-experiments doctor
   Options: --config src/payload.config.ts   --adapter mongodb|postgres   --manual   --skip-generate
+  Optional modules on first setup: --scheduling   --advanced-statistics
 Run from the Payload project root. --manual skips Website page edits.
 No migrations or dependency installations are performed.`
 const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '')
@@ -46,6 +47,8 @@ function main() {
       'dry-run': { type: 'boolean' },
       yes: { type: 'boolean', short: 'y' },
       manual: { type: 'boolean' },
+      scheduling: { type: 'boolean' },
+      'advanced-statistics': { type: 'boolean' },
       'skip-generate': { type: 'boolean' },
       config: { type: 'string' },
       layout: { type: 'string' },
@@ -229,6 +232,20 @@ function main() {
     } else change(path, content)
   }
   change(config, register(source, config))
+  if (existsSync(settings) && (v.scheduling || v['advanced-statistics']))
+    console.log(
+      'Existing settings are preserved. Enable scheduling or advancedStatistics manually in ' +
+        settings +
+        '.',
+    )
+  if (v.scheduling)
+    console.log(
+      'Apply the migration and run runExperimentSchedules from a trusted job every minute.',
+    )
+  if (v['advanced-statistics'])
+    console.log(
+      'Apply the migration. Check consent and assignment tracking before launch.',
+    )
   create(settings, optionsFile({ ...v, mongo }))
   if (!entries.length) create(server, proxyFile(fn, website))
   else if (!read(server).includes('withBlockVisitor'))

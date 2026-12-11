@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Schedule block and page traffic with an optional worker. A scheduled end pauses traffic for editorial review.
+- Record server-confirmed conversions for full-page runs and forward consented events to GA4 or PostHog through the analytics worker.
+- Enable assignment-based reporting, sequential intervals, allocation checks, daily charts, segments and a sample-size planner in Payload Admin.
+- New installations can select `--scheduling` and `--advanced-statistics`. Both are off by default.
+- Regenerate Payload types and the import map. Migrate page observations for the source event ID and create the private collections for the modules you enable. Existing runs keep their click goal.
+
 ## 0.2.0
 
 - Added an interactive installer and a read-only setup check. The official Website starter includes a ready-to-use integration for CMS links, block rendering and authenticated preview.

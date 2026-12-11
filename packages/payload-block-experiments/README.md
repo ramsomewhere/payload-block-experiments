@@ -6,7 +6,7 @@
 
 ## Install
 
-Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.2.0.tgz`.
+Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.0.tgz`.
 
 ```sh
 npm install payload-block-experiments
@@ -28,7 +28,18 @@ Tested with the official Website template on Payload 3.96.0, Next.js 16.4.6 and 
 
 - **One block across several pages.** Try different calls to action or headlines. Visitors keep the same variant across placements of the same experiment. Compare conversions by page or placement and release a winner once.
 - **Several blocks on one page.** Set a separate goal and traffic split for each test. Use [mutual exclusion groups](https://github.com/ramsomewhere/payload-block-experiments/blob/main/EDITOR-GUIDE.md#target-an-audience) to keep audiences separate.
-- **An entire page.** Enable [full-page A/B testing](#optional-native-page-variants-and-runs) to compare landing pages and review click conversion rates and lift in Payload Admin.
+- **An entire page.** Enable [full-page A/B testing](#optional-native-page-variants-and-runs) to compare landing pages and review click or business conversion rates and lift in Payload Admin.
+
+## Optional controls in 0.3.0
+
+Start with the standard exposure report. Enable each extra feature independently.
+
+- [Schedule traffic](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/scheduling.md) with `scheduling: true`. A trusted worker starts, resumes or pauses block and full-page tests. The editor still chooses the winner.
+- [Advanced statistics](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/advanced-statistics.md) with `advancedStatistics: true` adds a sample-size and duration calculator, sequential intervals, a sample ratio mismatch check, daily charts and device, campaign and language breakdowns. The admin loads the report on demand. The public page never loads a chart library. Enabling the feature records consented first assignments on the server.
+- [Server-confirmed page conversions](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/page-experiment-runs.md) use `recordPageBusinessGoal` in your success handler. Existing click goals continue to work.
+- [GA4 and PostHog](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md#ga4-and-posthog) use a server-side queue. Neither provider is required for local results.
+
+For a first installation, add `--scheduling` or `--advanced-statistics` to `init`. For an existing installation, edit the options directly. Regenerate types and the import map, review database changes and apply your migration before enabling traffic. Page-run users need the new source event ID field even if the two optional modules are off.
 
 ## Manual configuration
 
@@ -68,7 +79,7 @@ Goals are registered once in `options.goals`, not created separately in the admi
 - **Click goal**: add `data-ab-goal="primary-cta"` to a link or button. The plugin records a consenting visitor's interaction after an exposure.
 - **Business goal**: call `recordBusinessGoal` only from a trusted server-side success path, after the signup, purchase, booking or other business action is confirmed. A click is not proof that the business action completed.
 
-The goal selector labels each option as Click or Server-confirmed and shows its configured description. Page runs currently accept click goals; block experiments support both.
+The goal selector labels each option as Click or Server-confirmed and shows its configured description. Call `recordPageBusinessGoal` from `payload-block-experiments/goals` for full-page runs. Supply the same trusted visitor, consent, stable event ID, occurrence time and optional tenant that you use for block goals.
 
 For a single-tenant host, omit `scopeOf`. For a multi-tenant host, use `scopeOf: (page) => ({ tenant: page.tenant })`. The tenant value is optional; the plugin does not require a multi-tenant model.
 
@@ -76,22 +87,22 @@ For a single-tenant host, omit `scopeOf`. For a multi-tenant host, use `scopeOf:
 
 | Import from | API | Runs in |
 | --- | --- | --- |
-| `payload-block-experiments` | `blockExperiments`, `pageExperiments`, `pageExperimentRuns`, `discoverLayout`, `readLayout`, types `BlockExperimentsOptions`, `Options`, `Scope`, `ConversionGoal`, `AnalyticsEvent`, `AnalyticsAdapter` | Payload config |
+| `payload-block-experiments` | `blockExperiments`, `pageExperiments`, `pageExperimentRuns`, `runExperimentSchedules`, `discoverLayout`, `readLayout`, types `BlockExperimentsOptions`, `Options`, `Scope`, `ConversionGoal`, `AnalyticsEvent`, `AnalyticsAdapter` | Payload config |
 | `…/adapters/mongodb` | `mongoExperimentLock` | Payload transaction on a replica set |
-| `…/next` | `renderPayloadBlocks` | Next.js Server Component |
+| `…/next` | `renderPayloadBlocks`, `collectAssignments` | Next.js Server Component |
 | `…/adapters/postgres` | `postgresExperimentLock` | Payload transaction |
 | `…/middleware` | `withBlockVisitor`, type `BlockVisitorOptions` | Next middleware |
 | `…/render` | `renderLayout`, `PageRunObservation`, type `RenderOptions` | React Server Component |
 | `…/admin` | `ExperimentsDashboard`, `Panel`, `RowAction`, `PageRunPanel`, bundled CSS | Payload Admin |
-| `…/analytics` | `segmentAnalytics`, `segmentHTTP`, `flushAnalytics` | Server and delivery worker |
-| `…/goals` | `recordBusinessGoal` | Confirmed server-side business operation |
+| `…/analytics` | `ga4Analytics`, `postHogAnalytics`, `combineAnalytics`, `segmentAnalytics`, `segmentHTTP`, `flushAnalytics` | Server and delivery worker |
+| `…/goals` | `recordBusinessGoal`, `recordPageBusinessGoal` | Confirmed server-side business operation |
 | `…/core` | Block and page-run types, collection slugs, assignment and eligibility | Server |
 
 Replace `…` with `payload-block-experiments`. For personalized page requests, use `withBlockVisitor` and pass the visitor ID, authenticated preview state, consent preference and page context into the renderer. Use a batched loader for shared experiments. For routes known to render without personal data, skip the helper or pass `withBlockVisitor(request, null, { personalized: false })` to leave the host's caching behavior in place. Keep visitor-specific request APIs in a dynamic render path and honor `private, no-store` for its HTML and RSC responses.
 
 ## Analytics
 
-The admin reads the local event ledger. External providers are optional. Leave `options.analytics` unset for fully self-hosted measurement, attribution and reports. To forward accepted events to any destination, implement the exported `AnalyticsAdapter` interface with `record(event): Promise<void>`. Segment is only an optional example adapter, not part of the experiment engine. Set `delivery: 'queued'` and schedule `flushAnalytics` to keep network delivery outside the visitor request. When using Segment, reuse the host's consented anonymous ID through `analyticsIdentity`.
+The admin reads the local event ledger. External providers are optional. Leave `options.analytics` unset for fully self-hosted measurement, attribution and reports. To forward accepted events to any destination, implement the exported `AnalyticsAdapter` interface with `record(event): Promise<void>`. GA4, PostHog and Segment adapters run on the server. Set `delivery: 'queued'` and schedule `flushAnalytics` to keep network delivery outside the visitor request. When using Segment, reuse the host's consented anonymous ID through `analyticsIdentity`.
 
 ```ts
 import { segmentAnalytics } from 'payload-block-experiments/analytics'
@@ -110,7 +121,7 @@ Assign the adapter to `options.analytics` only when external forwarding is wante
 
 The host page collection and its blocks field (configured with `pages` and `layout`) are required by `blockExperiments(options)` because the plugin tests blocks inside that collection. Full-page A/B authoring is a separate optional module: register `pageExperiments(options)` before `blockExperiments(options)` only when you want native page variants. It requires a draft-enabled page collection with a `slug` field. Use `selectPageVariant` and `resolveBlockVisitor` from the middleware entry point for delivery. Supply a published routing manifest, canonical-path handling and cache invalidation as in the demo. Page variants use native document fields, with zero-weight drafts and a total published allocation capped at 100%.
 
-For immutable runs, register `pageExperimentRuns(options)` after `pageExperiments(options)` and before `blockExperiments(options)`. It adds private run and observation collections, authorized start/pause/resume/finish endpoints, a Page experiment runs admin panel, HMAC-signed visitor-bound tickets, consent-aware visible-page exposures, click conversions, attribution windows from 1–90 days and a results endpoint with exploratory visitor-level confidence intervals. The shared analytics worker can forward page-run events to Segment or another adapter. Business goals are deliberately rejected until a trusted server-side success callback is configured.
+For immutable runs, register `pageExperimentRuns(options)` after `pageExperiments(options)` and before `blockExperiments(options)`. It adds private run and observation collections, authorized start/pause/resume/finish endpoints, a Page experiment runs admin panel, HMAC-signed visitor-bound tickets, consent-aware visible-page exposures, click or server-confirmed conversions, attribution windows from 1–90 days and a results endpoint with exploratory visitor-level confidence intervals. The shared analytics worker can forward page-run events to Segment or another adapter. Business goals accept only trusted server events.
 
 ```ts
 import {

@@ -41,9 +41,20 @@ This goal counts clicks. To measure completed bookings, [record a business goal]
 | What you want to test | What to enable | What you can measure |
 | --- | --- | --- |
 | A headline, call to action or other block across one or more pages | [Block experiments](docs/integration.md#integrate-the-plugin) | Clicks and server-confirmed outcomes, including conversions on a later page |
-| A different layout or a complete landing page | [Page variants and experiment runs](docs/page-experiment-runs.md) | Clicks, visitor conversion rates and lift for each page variant |
+| A different layout or a complete landing page | [Page variants and experiment runs](docs/page-experiment-runs.md) | Clicks or confirmed outcomes, visitor conversion rates and lift for each page variant |
 
 Both modes use your own database. You can run multiple block tests on one page and [keep their audiences separate](EDITOR-GUIDE.md#target-an-audience). External analytics services and multi-tenancy are optional.
+
+## Optional controls in 0.3.0
+
+Start with the standard exposure report. Enable each extra feature independently.
+
+- [Schedule traffic](docs/scheduling.md) with `scheduling: true`. A trusted worker starts, resumes or pauses block and full-page tests. The editor still chooses the winner.
+- [Advanced statistics](docs/advanced-statistics.md) with `advancedStatistics: true` adds a sample-size and duration calculator, sequential intervals, a sample ratio mismatch check, daily charts and device, campaign and language breakdowns. The admin loads the report on demand. The public page never loads a chart library. Enabling the feature records consented first assignments on the server.
+- [Server-confirmed page conversions](docs/page-experiment-runs.md) use `recordPageBusinessGoal` in your success handler. Existing click goals continue to work.
+- [GA4 and PostHog](docs/integration.md#ga4-and-posthog) use a server-side queue. Neither provider is required for local results.
+
+For a first installation, add `--scheduling` or `--advanced-statistics` to `init`. For an existing installation, edit the options directly. Regenerate types and the import map, review database changes and apply your migration before enabling traffic. Page-run users need the new source event ID field even if the two optional modules are off.
 
 ## Generic configuration
 
@@ -69,7 +80,7 @@ The **Experiment runs** dashboard makes an active test easier to monitor. It sum
 
 ![Redesigned Page experiment runs dashboard in Payload Admin, showing run status, KPI cards, traffic allocation and per-variant performance](docs/assets/page-run-panel.png)
 
-Run results are exploratory visitor-level estimates with pointwise 95% intervals; repeated looks and multiple comparisons are not adjusted. They must not be used as an automatic winner rule. Measurement requires analytics consent and a visible page. Click conversions are deduplicated and attributed only after an exposure. Confirmed business conversions require a trusted server-side integration.
+The standard report shows exploratory visitor-level estimates with pointwise 95% intervals. Repeated looks and multiple comparisons require the optional sequential report. They must not be used as an automatic winner rule. Measurement requires analytics consent and a visible page. Click conversions are deduplicated and attributed only after an exposure. Confirmed business conversions require a trusted server-side integration.
 
 ### Block experiment results
 
@@ -87,7 +98,7 @@ The optional `pageExperimentRuns(options)` plugin snapshots the published alloca
 
 Install [payload-block-experiments from npm](https://www.npmjs.com/package/payload-block-experiments) in your Payload app.
 
-Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.2.0.tgz`.
+Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.0.tgz`.
 
 ```sh
 npm install payload-block-experiments
@@ -122,7 +133,7 @@ yarn pack:plugin
 Copy the resulting tarball into your app’s `vendor/` directory and install it from the app root.
 
 ```sh
-yarn add file:./vendor/payload-block-experiments-0.2.0.tgz
+yarn add file:./vendor/payload-block-experiments-0.3.0.tgz
 ```
 
 </details>
@@ -132,9 +143,9 @@ yarn add file:./vendor/payload-block-experiments-0.2.0.tgz
 1. Register `blockExperiments(options)` with the same blocks as your draft-enabled page layout. Supply the host's permission rules, consent lookup, visitor lookup and conversion goals. [Working options](example/model.ts) · [Payload config](payload.config.ts)
 2. Run `yarn payload generate:types`, `yarn payload generate:importmap` and, for PostgreSQL, `yarn payload migrate:create add_block_experiments`. Review and apply your host migration with `yarn payload migrate`.
 3. Apply `withBlockVisitor` on public content routes. Pass the visitor ID and page context into `renderLayout` in the Server Component. Provide the existing block renderer and a batched loader that honors public or authenticated preview access. [Middleware](middleware.ts) · [Server-rendered page](app/%28site%29/%5B%5B...slug%5D%5D/page.tsx)
-4. Connect a goal to an actual interaction. Use `data-ab-goal` for a click or `recordBusinessGoal` for a confirmed server event. The admin reads the local results. Supply a custom analytics adapter to forward accepted events to Segment or another destination. [Analytics integration](docs/integration.md#optional-external-analytics-adapters)
+4. Connect a goal to an actual interaction. Use `data-ab-goal` for a click or `recordBusinessGoal` for a confirmed server event. The admin reads the local results. Use a bundled adapter for GA4, PostHog or Segment, or supply a custom destination. [Analytics integration](docs/integration.md#optional-external-analytics-adapters)
 
-The demo uses the native `pageExperiments(options)` plugin for full-page variant authoring and `pageExperimentRuns(options)` for immutable runs, page-level exposure/conversion measurement, results and lifecycle controls. See the [legacy page schema and cutover notes](docs/integration.md#native-page-level-ab-authoring) for existing installations. Page-run persistence is opt-in and currently supports consented click goals; confirmed business goals need a trusted server-side adapter. Block assignments are resolved by the layout renderer, so the number of page documents stays the same as you add block experiments.
+The demo uses the native `pageExperiments(options)` plugin for full-page variant authoring and `pageExperimentRuns(options)` for immutable runs, page-level exposure/conversion measurement, results and lifecycle controls. See the [legacy page schema and cutover notes](docs/integration.md#native-page-level-ab-authoring) for existing installations. Page runs support clicks and confirmed conversions through a trusted server callback. Block assignments are resolved by the layout renderer, so the number of page documents stays the same as you add block experiments.
 
 ## Try the demo
 

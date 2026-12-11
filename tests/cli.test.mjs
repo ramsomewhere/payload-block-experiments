@@ -156,3 +156,19 @@ test('running init generates the import map and types only after confirmation', 
   assert.equal(f.run('init', '--yes').code, 0)
   assert.equal(f.read('ran'), 'generate:importmap\ngenerate:types\n')
 })
+
+test('optional settings require explicit flags and never overwrite existing settings', (t) => {
+  const f = fixture(t)
+  const flags = ['--scheduling', '--advanced-statistics']
+  const added = f.run('init', '--yes', ...flags)
+  assert.equal(added.code, 0, added.text)
+  assert.match(f.read('src/experiments.ts'), /advancedStatistics: true/)
+  assert.match(f.read('src/experiments.ts'), /scheduling: true/)
+  assert.match(added.text, /runExperimentSchedules/)
+  const original = fixture(t)
+  assert.equal(original.run('init', '--yes').code, 0)
+  const text = original.read('src/experiments.ts')
+  assert.doesNotMatch(text, /advancedStatistics|scheduling/)
+  assert.match(original.run('init', '--yes', ...flags).text, /manually/)
+  assert.equal(original.read('src/experiments.ts'), text)
+})

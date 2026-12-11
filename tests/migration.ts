@@ -30,7 +30,8 @@ try {
   ) insert into pages_blocks_copy (_order,_parent_id,_path,id,body)
      select 1,id,'layout','legacy-row','Previous content' from p`)
   const generic = steps.find((m) => m.name === '20261210_000001_generic_scopes_and_goals')!
-  const legacySteps = steps.filter((m) => m.name !== generic.name)
+  const legacySteps = steps.slice(0, steps.indexOf(generic))
+  const current = steps.slice(steps.indexOf(generic)+1)
   await payload.db.migrate({ migrations: legacySteps })
   // Rehearse the reversible incremental migrations before applying the intentionally irreversible cleanup.
   const args = { db, payload, req: await createLocalReq({}, payload) }
@@ -38,6 +39,12 @@ try {
   for (const step of [...incremental].reverse()) await step.down(args)
   for (const step of incremental) await step.up(args)
   await generic.up(args)
+  for (const step of current) await step.up(args)
+  for (const step of [...current].reverse()) await step.down(args)
+  for (const step of current) await step.up(args)
+  await db.execute(sql`SELECT key, variant, campaign FROM experiment_assignments LIMIT 0`)
+  await db.execute(sql`SELECT key, due_at, details FROM experiment_schedules LIMIT 0`)
+  await db.execute(sql`SELECT source_event_i_d FROM page_run_observations LIMIT 0`)
   const page = (
     await payload.find({
       collection: 'pages',

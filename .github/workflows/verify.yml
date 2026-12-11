@@ -36,6 +36,8 @@ jobs:
       SEGMENT_WRITE_KEY: local-contract-fixture
       NEXT_PUBLIC_SERVER_URL: http://localhost:3100
       ENABLE_PAGE_EXPERIMENT_RUNS: '1'
+      ENABLE_EXPERIMENT_SCHEDULING: '1'
+      ENABLE_ADVANCED_STATS: '1'
       NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

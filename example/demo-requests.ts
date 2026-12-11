@@ -1,5 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { recordBusinessGoal } from 'payload-block-experiments/goals'
+import { recordBusinessGoal, recordPageBusinessGoal } from 'payload-block-experiments/goals'
 import { options } from './model'
 
 // Resolve the tenant from trusted server-side form/page context in a real multi-tenant host.
@@ -23,13 +23,16 @@ export const demoRequests: CollectionConfig = {
   hooks: {
     afterChange: [
       async ({ req, doc, operation }) => {
-        if (operation === 'create')
-          await recordBusinessGoal(req, options, {
-            tenant: 'north',
-            goal: 'demo-requested',
-            eventID: 'demo-request-' + doc.id,
-            occurredAt: doc.createdAt,
-          })
+        if (operation !== 'create') return
+        const confirmed = {
+          tenant: 'north',
+          goal: 'demo-requested',
+          eventID: 'demo-request-' + doc.id,
+          occurredAt: doc.createdAt,
+        }
+        await recordBusinessGoal(req, options, confirmed)
+        if (process.env.ENABLE_PAGE_EXPERIMENT_RUNS === '1')
+          await recordPageBusinessGoal(req, options, confirmed)
       },
     ],
   },

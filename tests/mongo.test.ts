@@ -11,6 +11,9 @@ import {
   pageExperimentRuns,
 } from '../packages/payload-block-experiments/src/index'
 import { mongoExperimentLock } from '../packages/payload-block-experiments/src/adapters/mongodb'
+import { collectAssignments } from '../packages/payload-block-experiments/src/advanced-report'
+import { runExperimentSchedules } from '../packages/payload-block-experiments/src/scheduling'
+import { recordPageBusinessGoal } from '../packages/payload-block-experiments/src/goals'
 import { flushAnalytics } from '../packages/payload-block-experiments/src/analytics'
 import {
   observe,
@@ -75,6 +78,8 @@ test(
         { value: 'click', label: 'Click' },
       ],
       lock: mongoExperimentLock,
+      advancedStatistics: true,
+      scheduling: true,
       consent: () => true,
       visitor: () => rawVisitor,
       analytics: {
@@ -143,6 +148,17 @@ test(
         context: { abTransition: 'active' },
       })
       const variant = experiment.variants[0].id
+      const cohort = [{ kind: 'block' as const, id: experiment.id, variant }]
+      for (const device of ['mobile', 'desktop'] as const)
+        await collectAssignments(payload, new Headers(), cohort, { device })
+      const stats = await request()
+      stats.routeParams = { kind: 'block', id: experiment.id }
+      const reportHandler = config.endpoints.find((e: any) => e.path === '/_ab/statistics/:kind/:id').handler
+      const beforeExposure = await (await reportHandler(stats)).json()
+      assert.equal(beforeExposure.variants[0].assigned, 1)
+      assert.equal(beforeExposure.variants[0].exposures, 0)
+      assert.equal(beforeExposure.segments.find((s: any) => s.dimension === 'device').value, 'mobile')
+      assert.equal((await runExperimentSchedules(payload)).blocked, 0)
       const exposure = async (occurrence: string, req?: PayloadRequest) =>
         observe(req ?? (await request()), options, {
           kind: 'exposure',
@@ -264,6 +280,81 @@ test(
       const results = await endpoint('/page-runs/:id/results', {}, run.id)
       assert.equal(results.counts[0].visitors, 1)
       assert.equal(results.counts[0].convertedVisitors, 1)
+      const dashboard = await endpoint('/block-experiments-dashboard', {})
+      assert.ok(
+        dashboard.rows.some(
+          (row: any) => row.kind === 'page' && row.id === run.id,
+        ),
+      )
+      assert.ok(
+        dashboard.rows.some(
+          (row: any) => row.kind === 'block' && row.id === experiment.id,
+        ),
+      )
+
+      await endpoint(
+        '/page-runs/:id/transition',
+        {
+          revision: 1,
+          type: 'finish',
+          winner: run.control,
+        },
+        run.id,
+      )
+      const { run: paid } = await endpoint('/page-runs/start', {
+        root: page.id,
+        goal: 'ordered',
+        goalSource: 'click', // A client cannot downgrade the server-defined source.
+        variants: [page.id, other.id].map((pageID) => ({ pageID, weight: 50 })),
+      })
+      assert.equal(paid.goalSource, 'business')
+      const paymentTicket = signPageRunTicket(
+        {
+          runID: paid.id,
+          page: other.id,
+          variant: other.id,
+          goal: 'ordered',
+          visitor,
+          expires: Date.now() + 60_000,
+        },
+        payload.secret,
+      )
+      const observePayment = async (kind: string) => {
+        const req = await request()
+        req.json = async () => ({
+          ticket: paymentTicket,
+          kind,
+          sourceEventID: 'spoof',
+        })
+        return config.endpoints
+          .find((e: any) => e.path === '/page-runs/observe')
+          .handler(req)
+      }
+      assert.equal((await observePayment('exposure')).status, 204)
+      await assert.rejects(observePayment('conversion'), /business event/)
+      const payment = {
+        goal: 'ordered',
+        eventID: randomUUID(),
+        occurredAt: new Date().toISOString(),
+      }
+      assert.equal(
+        await recordPageBusinessGoal(await request(), options, {
+          ...payment,
+          tenant: 'other',
+        }),
+        0,
+      )
+      const pay = async () =>
+        recordPageBusinessGoal(await request(), options, payment)
+      assert.deepEqual((await Promise.all([pay(), pay()])).sort(), [0, 1])
+      const paymentResults = await endpoint(
+        '/page-runs/:id/results',
+        {},
+        paid.id,
+      )
+      assert.equal(paymentResults.counts[0].convertedVisitors, 0)
+      assert.equal(paymentResults.counts[1].convertedVisitors, 1)
+
       const flush = async () =>
         flushAnalytics(await request(), options.analytics!)
       const failed = await flushAnalytics(await request(), {
@@ -271,7 +362,7 @@ test(
           throw Error('Destination unavailable')
         },
       })
-      assert.deepEqual(failed, { claimed: 6, delivered: 0 })
+      assert.deepEqual(failed, { claimed: 8, delivered: 0 })
       assert.deepEqual(await flush(), { claimed: 0, delivered: 0 })
       for (const model of [
         blockLedger,
@@ -283,14 +374,23 @@ test(
         )
       }
       await Promise.all([flush(), flush()])
-      assert.equal(received.length, 6)
-      assert.equal(new Set(received.map((e) => e.eventID)).size, 6)
+      assert.equal(received.length, 8)
+      assert.equal(new Set(received.map((e) => e.eventID)).size, 8)
       assert.ok(
         received.some(
           (e) =>
             e.experiment === experiment.id && e.sourceEventID === goal.eventID,
         ),
       )
+      assert.ok(
+        received.some(
+          (e) =>
+            e.experiment === paid.id &&
+            e.sourceEventID === payment.eventID &&
+            e.page === other.id,
+        ),
+      )
+      assert.ok(received.every((e) => e.sourceEventID !== 'spoof'))
       assert.ok(
         received.some(
           (e) => e.experiment === run.id && e.occurrence === 'page-run',

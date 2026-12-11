@@ -14,7 +14,7 @@ npx payload-block-experiments init
 npx payload-block-experiments doctor
 ```
 
-For local testing before release, install `npm install ./payload-block-experiments-0.2.0.tgz` instead. Keep using pnpm or Yarn if your app already uses it. For example, run `pnpm add payload-block-experiments`, then `pnpm exec payload-block-experiments init`.
+For local testing before release, install `npm install ./payload-block-experiments-0.3.0.tgz` instead. Keep using pnpm or Yarn if your app already uses it. For example, run `pnpm add payload-block-experiments`, then `pnpm exec payload-block-experiments init`.
 
 ### What the installer changes
 
@@ -54,6 +54,15 @@ return renderPayloadBlocks({
 
 The helper batches reads with Payload access checks. For row selection outside Next.js, use `discoverLayout(payload.config)` and `readLayout(page, layout)` from the package root. Use the lower-level `renderLayout` flow below for custom loaders or preloading.
 
+## Upgrade to 0.3.0
+
+The default installation keeps the basic report. For new projects, pass `--scheduling` and/or `--advanced-statistics` to `init` when needed. Running the installer again preserves your existing `experiments.ts`. Add the desired flags directly to the options passed to `blockExperiments` and, if used, `pageExperimentRuns`.
+
+1. Add `scheduling: true` for [scheduled starts and pauses](scheduling.md). Install the trusted worker and schedule it every minute.
+2. Add `advancedStatistics: true` for [assignment-based statistics](advanced-statistics.md). The Next.js helper records consented block assignments. Wire the callback for custom rendering and page runs. Set `statisticsCampaigns` to a list of approved campaign codes.
+3. Regenerate Payload types and the import map. Use your host's own migration tools. Check the private `experiment-schedules` and `experiment-assignments` collections for the modules you enabled. With page runs installed, add `sourceEventID` to page observations even when both options are off. Review and apply the migration before sending traffic. MongoDB needs a replica set and unique indexes.
+4. Confirm an exposure, a conversion and the editor's access in staging. Enable advanced measurement before a fresh test starts. Pre-existing exposures cannot reconstruct an unbiased assignment history.
+
 ## Run the demo
 
 The verified stack is Node 22.23.5, Yarn Classic 1.22.22, Payload 3.94.2, Next.js 15.4.11, React 19.1.10 and PostgreSQL 17.12. Start with an empty development database. The seed script creates five demo accounts using the password you provide.
@@ -65,6 +74,8 @@ export DATABASE_URL='postgresql://username:password@localhost:5432/ab_demo'
 export PAYLOAD_SECRET="$(openssl rand -hex 32)"
 export DEMO_PASSWORD="$(openssl rand -hex 16)"
 export NEXT_PUBLIC_SERVER_URL='http://localhost:3100'
+# Enable the optional modules to reproduce the full verification suite.
+export ENABLE_PAGE_EXPERIMENT_RUNS=1 ENABLE_EXPERIMENT_SCHEDULING=1 ENABLE_ADVANCED_STATS=1
 yarn install --frozen-lockfile
 yarn migrate
 yarn seed
@@ -125,7 +136,7 @@ Open a saved original page in the admin and select **Create page variant**. The 
 
 The legacy field identifiers and the `/_ab/duplicate` route originated in [FocusReactive’s A/B Testing Plugin 2.11.1](https://github.com/focusreactive/payload-plugins/tree/53b0fad4f4ce2288e53b23b1fb1e62c812d65466/packages/payload-plugin-ab), published under the [MIT license](https://github.com/focusreactive/payload-plugins/blob/53b0fad4f4ce2288e53b23b1fb1e62c812d65466/LICENSE). This plugin implements the authoring and routing behavior locally.
 
-Delivery uses `selectPageVariant` and `resolveBlockVisitor` with a manifest derived from published PostgreSQL rows. Restart active experiments deliberately at cutover because legacy assignment cookies do not carry over. Page weight changes can reassign visitors. For immutable runs, add `pageExperimentRuns(options)` after `pageExperiments(options)` and before `blockExperiments(options)`. This snapshots the traffic allocation and goal, provides start/pause/resume/finish controls in the Page experiment runs panel, and records consented visible-page exposures plus click conversions in a separate PostgreSQL ledger. Editors can choose a 1–90-day attribution window and review visitor counts, conversion rates and exploratory confidence intervals. Internal reporting works without an external analytics account; the shared worker can optionally forward events to Segment/Mixpanel. Business goals still require a trusted server-side success adapter. See the [page-run guide](page-experiment-runs.md) for the migration and release gates.
+Delivery uses `selectPageVariant` and `resolveBlockVisitor` with a manifest derived from published PostgreSQL rows. Restart active experiments deliberately at cutover because legacy assignment cookies do not carry over. Page weight changes can reassign visitors. For immutable runs, add `pageExperimentRuns(options)` after `pageExperiments(options)` and before `blockExperiments(options)`. This snapshots the traffic allocation and goal, provides start/pause/resume/finish controls in the Page experiment runs panel, and records consented visible-page exposures plus click or server-confirmed conversions in a separate ledger. Editors can choose a 1–90-day attribution window and review visitor counts, conversion rates and exploratory confidence intervals. Internal reporting works without an external analytics account; the shared worker can forward events to GA4, PostHog, Segment or a custom destination. Call `recordPageBusinessGoal` from a trusted success handler for full-page business goals. See the [page-run guide](page-experiment-runs.md) for the migration and release gates.
 
 Document variants resolve their canonical URL from the original page slug. The example invalidates both original and variant paths following REST writes. Host applications must provide equivalent invalidation and protect internal routes. Regenerate Payload types and the admin import map, then inspect a migration diff and rehearse against a copy of the old schema before deployment.
 
@@ -170,7 +181,9 @@ For the analytics integration tests, run the browser suite against a freshly see
 
 Register an explicit goal with `{ value: 'demo-requested', label: 'Demo request submitted', source: 'business' }`. Call the server-only `recordBusinessGoal(req, options, { goal, eventID, occurredAt, tenant })` from the successful business operation, using the original occurrence time and stable source event ID. The tenant is optional for single-tenant hosts. See [the working Payload collection hook](../example/demo-requests.ts). A browser click cannot submit a business conversion to the observation endpoint. The example supports the same consenting browser across pages. For callbacks from another system, the host must resolve the original visitor, consent and optional tenant scope through a trusted integration.
 
-Attribution uses one credit per visitor/experiment/placement. For each matching active experiment, the most recently first-exposed placement inside its window gets credit. Timestamp ties use ledger order. Page totals and experiment totals count distinct visitors independently in the host database. Finished experiments stop accumulating conversions and exposures. Exclusion groups partition a tenant deterministically into two disjoint halves, independently of rollout and variant assignment. Set `renderLayout({ audience: { device, locale, campaign, pageExperiment }, ... })` with server-resolved context. See the example middleware for a single manifest read covering the original bucket as well as variant rewrites.
+For full-page runs, import `recordPageBusinessGoal` from `payload-block-experiments/goals` and call it with the same three arguments. Each eligible active run credits a visitor once. Existing runs keep their original click goal. See [page-run attribution](page-experiment-runs.md).
+
+Block attribution uses one credit per visitor/experiment/placement. For each matching active experiment, the most recently first-exposed placement inside its window gets credit. Timestamp ties use ledger order. Page totals and experiment totals count distinct visitors independently in the host database. Finished experiments stop accumulating conversions and exposures. Exclusion groups partition a tenant deterministically into two disjoint halves, independently of rollout and variant assignment. Set `renderLayout({ audience: { device, locale, campaign, pageExperiment }, ... })` with server-resolved context. See the example middleware for a single manifest read covering the original bucket as well as variant rewrites.
 
 ## Optional external analytics adapters
 
@@ -190,7 +203,42 @@ const analytics: AnalyticsAdapter = {
 }
 ```
 
-Supply `analytics` in your plugin options only if external forwarding is desired. GA4, PostHog, Mixpanel, Segment and custom destinations can use this contract; only the Segment helper is bundled. Use `delivery: 'queued'` to keep destination I/O out of visitor requests. Configure the worker and monitor its outcome. An event and its pending delivery share a database row and transaction. The worker leases a bounded batch, retries failed items and recovers expired leases. Destinations should deduplicate using the stable event ID. A worker crash after a successful network call can replay a message.
+Supply `analytics` in your plugin options only if external forwarding is desired. GA4, PostHog and Segment adapters are included. You can add custom destinations using the same contract. Use `delivery: 'queued'` to keep destination I/O out of visitor requests. Configure the worker and monitor its outcome. An event and its pending delivery share a database row and transaction. The worker leases a bounded batch, retries failed items and recovers expired leases. Destinations should deduplicate using the stable event ID. A worker crash after a successful network call can replay a message.
+
+### GA4 and PostHog
+
+Use one adapter on its own or combine destinations. Keep secrets in server-only environment variables. Configure the same adapter on the application and delivery worker. The example below assumes both destinations are enabled and the worker has access to the host's Payload instance.
+
+```ts
+import { createLocalReq } from 'payload'
+import {
+  combineAnalytics, flushAnalytics, ga4Analytics, postHogAnalytics,
+} from 'payload-block-experiments/analytics'
+
+export const analytics = combineAnalytics({
+  ga4: ga4Analytics({
+    measurementId: process.env.GA4_MEASUREMENT_ID!,
+    apiSecret: process.env.GA4_API_SECRET!,
+  }),
+  posthog: postHogAnalytics({
+    projectToken: process.env.POSTHOG_PROJECT_TOKEN!,
+    region: 'eu', // use 'us' for PostHog US
+  }),
+})
+
+// Assign analytics to options.analytics. In a separate scheduled job:
+export async function deliver(payload: import('payload').Payload) {
+  return flushAnalytics(await createLocalReq({}, payload), analytics, 50)
+}
+```
+
+Schedule the worker at least once a minute. The bundled demo uses Segment when its write key is set. To try another adapter, replace the `analytics` option in [the demo](../example/model.ts) and run `yarn analytics:flush` with test credentials. Keep the worker stopped during local contract tests.
+
+Both adapters send `experiment_exposure` and `experiment_conversion` with experiment, variant, page, placement, goal and stable event IDs. They omit the source order ID and tenant. Choose opaque values for all IDs. Check the host's consent policy before enabling any provider. `analyticsIdentity(req)` supplies an anonymous ID shared by the selected adapters. Omit it to use the plugin pseudonym. To join GA4 web activity, use the consented Google tag client ID. Use separate mapping logic if the destinations require different identities.
+
+[GA4 Measurement Protocol](https://developers.google.com/analytics/devguides/collection/protocol/ga4/sending-events) accepts an EU collection host with `region: 'eu'`. Monitor the backlog. The adapter rejects events older than 72 hours. A successful HTTP response alone cannot confirm reporting, so verify events in a test property. [PostHog Capture v1](https://posthog.com/docs/api/capture-v1) uses a project token, a stable event UUID and a per-event acknowledgement. Person profile processing is disabled.
+
+Delivery is at least once. If one destination fails, the worker retries the record. To skip successful destinations on retry, pass a shared durable receipt store as the second argument to `combineAnalytics`. Implement `has(id): Promise<boolean>` and idempotent `save(id): Promise<void>`. Keep receipts across worker restarts. A crash between remote acceptance and saving the receipt can still duplicate an event. Monitor pending rows, especially after a permanent rejection.
 
 ### Example: Segment → Mixpanel (optional)
 

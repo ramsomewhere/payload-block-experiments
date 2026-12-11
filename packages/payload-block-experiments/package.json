@@ -1,6 +1,6 @@
 {
   "name": "payload-block-experiments",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "A/B testing plugin for Payload CMS and Next.js. Test blocks or pages, track conversions and compare variants in Payload Admin with MongoDB or PostgreSQL.",
   "license": "MIT",
   "publishConfig": {

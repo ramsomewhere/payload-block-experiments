@@ -136,6 +136,9 @@ export const options: Options = {
   layout: 'layout',
   blocks,
   invalidate: experimentChanged,
+  scheduling: process.env.ENABLE_EXPERIMENT_SCHEDULING === '1',
+  advancedStatistics: process.env.ENABLE_ADVANCED_STATS === '1',
+  statisticsCampaigns: ['summer', 'winter'],
   goals: [
     { value: 'booking-click', label: 'Booking link click', source: 'click', description: 'Counts a consenting visitor who clicks the booking link after seeing the experiment.' },
     {

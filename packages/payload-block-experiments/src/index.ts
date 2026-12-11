@@ -26,6 +26,9 @@ import {
   usages,
 } from './operations.js'
 import { copyRow } from './copy.js'
+import { withAdvancedStatistics } from './advanced-report.js'
+import { withExperimentScheduling, afterScheduleCommit } from './scheduling.js'
+export { runExperimentSchedules } from './scheduling.js'
 import { withExperimentsDashboard } from './dashboard.js'
 import {
   discoverLayout,
@@ -159,9 +162,13 @@ export const blockExperiments =
           type: 'ui',
           admin: {
             components: {
-              Field:
-                opt.components?.panel ??
-                'payload-block-experiments/admin#Panel',
+              Field: opt.components?.panel ?? {
+                path: 'payload-block-experiments/admin#Panel',
+                clientProps: {
+                  advancedStatistics: Boolean(opt.advancedStatistics),
+                  scheduling: Boolean(opt.scheduling),
+                },
+              },
             },
           },
         },
@@ -534,7 +541,7 @@ export const blockExperiments =
               })
               return result as unknown as Experiment
             })
-            await opt.invalidate?.(result)
+            await afterScheduleCommit(req, () => opt.invalidate?.(result))
             return Response.json({ id: result.id, state: result.state })
           },
         },
@@ -639,7 +646,7 @@ export const blockExperiments =
         ],
       },
     }
-    return withExperimentsDashboard({
+    const registered = withExperimentsDashboard({
       ...config,
       collections: [
         ...config.collections!.map((c) => (c === page ? updatedPage : c)),
@@ -647,6 +654,7 @@ export const blockExperiments =
         ledger,
       ],
     }, opt)
+    return withExperimentScheduling(withAdvancedStatistics(registered,opt),opt)
   }
 
 export { pageExperiments } from './page-experiments.js'

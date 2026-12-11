@@ -244,7 +244,11 @@ function Allocation({ variants }: { variants: Report['counts'] }) {
     </div>
   )
 }
-export function Panel() {
+const AdvancedPanel = React.lazy(() => import('./advanced-panel.js'))
+const SchedulePanel = React.lazy(() => import('./schedule-panel.js').then(m=>({default:m.SchedulePanel})))
+type PanelOptions = { scheduling?:boolean; advancedStatistics?:boolean }
+export function Panel({scheduling,advancedStatistics}: PanelOptions = {}) {
+  const {config}=useConfig()
   const doc = useDocumentInfo()
   const base = useBase()
   const dirty = useFormModified()
@@ -341,6 +345,10 @@ export function Panel() {
       </div>
       <div className="bx-body">
         {data?.canManage && <MetricCards counts={data.counts} />}
+        {data?.canManage && <React.Suspense fallback={null}>
+          {scheduling && <SchedulePanel kind="block" target={doc.id} state={data.state} version={doc.data?.updatedAt} pages={data.usages.map(p=>String(p.id)).sort()} disabled={dirty||busy}/>}
+          {advancedStatistics && <AdvancedPanel url={config.routes.api+'/_ab/statistics/block/'+encodeURIComponent(String(doc.id))}/>}
+        </React.Suspense>}
         <div className="bx-heading">
           <h4>Variant performance</h4>
           <button
@@ -867,9 +875,9 @@ type PageRunAdminResults = {
   statistics?: { variants: { id: string; rate: number | null; interval: { lower: number; upper: number } | null; difference: number | null; differenceInterval: { lower: number; upper: number } | null; relativeLift: number | null }[] } | null
 }
 
-export function PageRunPanel({ collection, goals }: {
+export function PageRunPanel({ collection, goals, scheduling, advancedStatistics }: PanelOptions & {
   collection: string
-  goals: { label: string; value: string }[]
+  goals: import('./options.js').ConversionGoal[]
 }) {
   const doc = useDocumentInfo()
   const dirty = useFormModified()
@@ -880,6 +888,7 @@ export function PageRunPanel({ collection, goals }: {
   const [variants, setVariants] = useState<PageVariantReport>()
   const [results, setResults] = useState<PageRunAdminResults>()
   const [goal, setGoal] = useState(goals[0]?.value || '')
+  const selectedGoal = goals.find(g => g.value === goal)
   const [windowDays, setWindowDays] = useState(7)
   const [winner, setWinner] = useState('')
   const [busy, setBusy] = useState(false)
@@ -1050,6 +1059,10 @@ export function PageRunPanel({ collection, goals }: {
           </div>
         )}
 
+        {data?.isOriginal && data.published && <React.Suspense fallback={null}>
+          {scheduling && !data.historical && <SchedulePanel kind="page" target={data.root.id} state={data.run?.state} runID={data.run?.id} revision={data.revision} goal={goal} windowDays={windowDays} allocation={variants} disabled={dirty||busy}/>}
+          {advancedStatistics && data.run && <AdvancedPanel key={data.run.id} url={api+'/_ab/statistics/page/'+encodeURIComponent(data.run.id)}/>}
+        </React.Suspense>}
         {data?.run && (
           <>
             <div className="bx-page-run-overview">
@@ -1162,7 +1175,7 @@ export function PageRunPanel({ collection, goals }: {
               <label className="bx-page-field">
                 <span>Conversion goal</span>
                 <select value={goal} onChange={e => setGoal(e.target.value)}>
-                  {goals.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
+                  {goals.map(g => <option key={g.value} value={g.value}>{g.label} — {g.source === 'business' ? 'Server-confirmed' : 'Click'}</option>)}
                 </select>
               </label>
               <label className="bx-page-field">
@@ -1172,6 +1185,10 @@ export function PageRunPanel({ collection, goals }: {
                 </select>
               </label>
             </div>
+            {selectedGoal?.description && <p className="bx-page-hint">{selectedGoal.description}</p>}
+            {selectedGoal?.source === 'business' && (
+              <p className="bx-page-hint">Your server must call <code>recordPageBusinessGoal</code> after the action succeeds. Clicks do not count.</p>
+            )}
             <div className="bx-page-setup-allocation">
               <div><span>Control</span><strong>{variants.controlWeight}%</strong></div>
               {variants.variants.filter(v => v.liveWeight > 0).map(v => <div key={v.id}><span>{v.title}</span><strong>{v.liveWeight}%</strong></div>)}

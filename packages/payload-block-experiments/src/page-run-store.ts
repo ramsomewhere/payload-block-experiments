@@ -1,19 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { pageRunDashboard } from './dashboard.js'
+import { afterScheduleCommit } from './scheduling.js'
 import { isMongo, mongoMetrics } from './mongodb.js'
 import { pageRunMetrics } from './postgres.js'
 import type { CollectionConfig, CollectionSlug, PayloadRequest, Plugin, Where } from 'payload'
-import { pseudonym, refID, verifyPageRunTicket } from './core.js'
+import { refID, verifyPageRunTicket } from './core.js'
+import { deliverPageEvent, pageEventKey, pageRunCollection, pageRunEvents, savePageEvent } from './page-goals.js'
 import { summarizeExperiment } from './statistics.js'
 import { asUser, atomic, fail } from './operations.js'
 import { resolvePageAccess, type Options } from './options.js'
 import { startPageRun, transitionPageRun, type PageRun, type PageRunTransition } from './page-run.js'
 
-export const pageRunCollection = 'page-experiment-runs' as CollectionSlug
+export { pageRunCollection, pageRunEvents } from './page-goals.js'
 type Document = Record<string, any> & { id: string | number }
 type StoredRun = { id: string | number; runID: string; root: string; state: PageRun['state']; revision: number; snapshot: PageRun }
-export const pageRunEvents = 'page-run-observations' as CollectionSlug
 type StoreOptions = Pick<Options, 'pages' | 'scopeOf' | 'canManagePage' | 'lock' | 'goals' | 'consent' | 'visitor' | 'analytics' | 'analyticsIdentity'> & {
+  scheduling?: boolean
+  advancedStatistics?: boolean
   /** Invalidate the original route after the lifecycle transaction commits. */
   onRunChange?: (run: PageRun) => Promise<void> | void
 }
@@ -42,8 +45,11 @@ async function liveRuns(req: PayloadRequest, where: Where) {
 /** Optional persistence layer. The host must explicitly connect its delivery router. */
 export function pageExperimentRuns(opt: StoreOptions): Plugin {
   const canManagePage = resolvePageAccess(opt)
-  if (!opt.goals.some(goal => goal.source !== 'business'))
-    throw Error('Page experiment runs require at least one click goal')
+  if (!opt.goals?.length || opt.goals.some(g =>
+    typeof g?.value !== 'string' || !g.value.trim() || typeof g.label !== 'string' || !g.label.trim() ||
+    (g.source !== undefined && !['click', 'business'].includes(g.source))) ||
+    new Set(opt.goals.map(g => g.value)).size !== opt.goals.length)
+    throw Error('Page runs require unique conversion goals with a label and a valid source')
   return config => {
     const pages = config.collections?.find(c => c.slug === opt.pages)
     if (!pages || !pages.fields.some(f => 'name' in f && f.name === '_abVariantOf'))
@@ -70,7 +76,11 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
     }
     const collection: CollectionConfig = {
       slug: pageRunCollection,
-      custom: { pageRunDashboard: pageRunDashboard({ ...opt, canManagePage }) },
+      custom: {
+        pageRunDashboard: pageRunDashboard({ ...opt, canManagePage }),
+        pageRunScheduling: opt.scheduling ? { ...opt, canManagePage } : undefined,
+        advancedAuthorize: opt.advancedStatistics ? authorizeRun : undefined,
+      },
       admin: { hidden: true },
       access: { read: deny, create: deny, update: deny, delete: deny },
       fields: [
@@ -103,6 +113,7 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
         { name: 'delivery', type: 'text', admin: { hidden: true } },
         { name: 'retryAt', type: 'date' },
         { name: 'destinationIdentity', type: 'text' },
+        { name: 'sourceEventID', type: 'text' },
       ],
     }
     if (pages.fields.some(f => 'name' in f && f.name === 'abPageRunPanel'))
@@ -113,7 +124,9 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
         name: 'abPageRunPanel', type: 'ui', admin: { components: {
           Field: { path: 'payload-block-experiments/admin#PageRunPanel', clientProps: {
             collection: slug,
-            goals: opt.goals.filter(g => g.source !== 'business').map(g => ({ label: g.label, value: g.value })),
+            goals: opt.goals.map(({ label, value, source, description }) => ({ label, value, source, description })),
+            scheduling: Boolean(opt.scheduling),
+            advancedStatistics: Boolean(opt.advancedStatistics),
           } },
         } },
       }],
@@ -139,11 +152,12 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
         { path: '/page-runs/start', method: 'post', handler: async req => {
           if (!req.user) fail('Sign in to continue', 401)
           const body = await req.json!()
+          const goal = opt.goals.find(g => g.value === body?.goal)
           if (!validID(body?.root) || !Array.isArray(body.variants) ||
               body.variants.length < 2 || body.variants.length > 100 ||
-              !opt.goals.some(g => g.value === body.goal && g.source !== 'business') ||
+              !goal ||
               body.variants.some((v: any) => !validID(v?.pageID) || !Number.isFinite(v?.weight) || v.weight < 0 || v.weight > 100))
-            fail('Invalid experiment definition. Page runs currently support click goals only; business goals need a trusted server-side adapter.')
+            fail('Invalid page experiment definition or conversion goal.')
           const result = await atomic(req, async () => {
             await opt.lock(req)
             const root = await getPage(req, body.root)
@@ -166,7 +180,7 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
             }
             let snapshot: PageRun
             try {
-              snapshot = startPageRun({ id: randomUUID(), tenant: scope.tenant || undefined, goal: body.goal, windowDays: body.windowDays,
+              snapshot = startPageRun({ id: randomUUID(), tenant: scope.tenant || undefined, goal: goal.value, goalSource: goal.source ?? 'click', windowDays: body.windowDays,
                 control: String(root.id), variants }, Date.now())
             } catch (e) { fail((e as Error).message) }
             await req.payload.create({ req, collection: pageRunCollection, overrideAccess: true,
@@ -174,7 +188,7 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
                 revision: 1, enrolledPages, snapshot } as any })
             return { run: snapshot, revision: 1 }
           })
-          await opt.onRunChange?.(result.run)
+          await afterScheduleCommit(req, () => opt.onRunChange?.(result.run))
           return privateResponse(result, 201)
         }},
         { path: '/page-runs/by-page/:id', method: 'get', handler: async req => {
@@ -224,9 +238,9 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
           const ticket = verifyPageRunTicket(input.ticket, rawVisitor, req.payload.secret)
           if (!ticket) fail('Invalid page-run ticket')
           const visitor = ticket.visitor
-          const lockKey = pseudonym(req.payload.secret, JSON.stringify([ticket.runID, visitor]))
+          const prefix = pageEventKey(req, ticket.runID, visitor)
           const event = await atomic(req, async () => {
-            await opt.lock(req, lockKey)
+            await opt.lock(req, visitor)
             const found = await req.payload.find({
               req, collection: pageRunCollection, overrideAccess: true, depth: 0,
               limit: 1, where: { runID: { equals: ticket.runID } },
@@ -238,7 +252,11 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
             if (!variant || String(variant.pageID) !== ticket.page ||
                 (run.tenant || '') !== (ticket.tenant || '') ||
                 run.goal !== ticket.goal) fail('Page-run ticket does not match the active run')
-            const key = lockKey + '.' + input.kind
+            const configured = opt.goals.find(g => g.value === run.goal)
+            if (input.kind === 'conversion' && (!configured ||
+                (run.goalSource ?? 'click') !== 'click' || (configured.source ?? 'click') !== 'click'))
+              fail('This goal requires a server-confirmed business event')
+            const key = prefix + '.' + input.kind
             const existing = await req.payload.find({
               req, collection: pageRunEvents, overrideAccess: true, depth: 0,
               limit: 1, where: { key: { equals: key } },
@@ -247,44 +265,21 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
             if (input.kind === 'conversion') {
               const exposure = await req.payload.find({
                 req, collection: pageRunEvents, overrideAccess: true, depth: 0,
-                limit: 1, where: { key: { equals: lockKey + '.exposure' } },
+                limit: 1, where: { key: { equals: prefix + '.exposure' } },
               })
-              const createdAt = (exposure.docs[0] as Record<string, any> | undefined)?.createdAt
-              if (!createdAt || Date.now() - Date.parse(createdAt) >
-                  Number(run.windowDays ?? 7) * 86400000) return null
+              const seen = exposure.docs[0] as Record<string, any> | undefined
+              if (!seen || seen.page !== ticket.page || seen.variant !== ticket.variant ||
+                  seen.goal !== run.goal || (seen.tenant ?? null) !== (run.tenant ?? null) ||
+                  !Number.isFinite(Date.parse(seen.createdAt)) ||
+                  Date.now() - Date.parse(seen.createdAt) > (run.windowDays ?? 7) * 86400000)
+                return null
             }
-            const timestamp = new Date().toISOString()
-            const anonymousId = opt.analytics ? opt.analyticsIdentity?.(req) : undefined
-            await req.payload.create({
-              req, collection: pageRunEvents, overrideAccess: true,
-              data: {
-                key, runID: ticket.runID, variant: ticket.variant, page: ticket.page,
-                visitor, kind: input.kind, goal: ticket.goal,
-                tenant: ticket.tenant,
-                delivery: opt.analytics ? 'pending' : null,
-                retryAt: opt.analytics ? timestamp : null,
-                destinationIdentity: anonymousId,
-              } as any,
+            return savePageEvent(req, opt, {
+              runID: run.id, variant: ticket.variant, page: ticket.page,
+              visitor, kind: input.kind, goal: run.goal, tenant: run.tenant,
             })
-            return {
-              eventID: key, kind: input.kind, experiment: ticket.runID,
-              variant: ticket.variant, page: ticket.page, occurrence: 'page-run',
-              tenant: ticket.tenant, goal: ticket.goal,
-              visitor, anonymousId, timestamp,
-            }
           })
-          if (event && opt.analytics && opt.analytics.delivery !== 'queued' && !(await req.transactionID)) {
-            try {
-              await opt.analytics.record(event)
-              await req.payload.update({
-                req, collection: pageRunEvents, overrideAccess: true,
-                where: { key: { equals: event.eventID } },
-                data: { delivery: 'sent', retryAt: null } as any,
-              })
-            } catch {
-              req.payload.logger.warn({ msg: 'Page-run analytics delivery pending retry', eventID: event.eventID })
-            }
-          }
+          if (event) await deliverPageEvent(req, opt, event)
           return new Response(null, { status: 204 })
         }},
         { path: '/page-runs/:id/results', method: 'get', handler: async req => {
@@ -340,7 +335,7 @@ export function pageExperimentRuns(opt: StoreOptions): Plugin {
               id: stored.id, data: { state: snapshot.state, revision, snapshot } as any })
             return { run: snapshot, revision }
           })
-          await opt.onRunChange?.(result.run)
+          await afterScheduleCommit(req, () => opt.onRunChange?.(result.run))
           return privateResponse(result)
         }},
       ],

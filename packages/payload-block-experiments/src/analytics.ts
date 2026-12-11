@@ -1,3 +1,4 @@
+export { ga4Analytics, postHogAnalytics, combineAnalytics, type DeliveryReceipts } from './destinations.js'
 import { flushMongoAnalytics, isMongo } from './mongodb.js'
 import type { PayloadRequest } from 'payload'
 import type { AnalyticsEvent, Options } from './options.js'
@@ -108,7 +109,7 @@ export async function flushAnalytics(
         ORDER BY retry_at,id LIMIT ${limit} FOR UPDATE SKIP LOCKED)
       RETURNING id,key AS "eventID",run_i_d AS experiment,variant,page,
         'page-run'::varchar AS occurrence,tenant,kind,goal,visitor,
-        destination_identity AS "anonymousId",created_at AS timestamp,retry_at AS lease
+        destination_identity AS "anonymousId",source_event_i_d AS "sourceEventID",created_at AS timestamp,retry_at AS lease
     `)
     totalClaimed += pageClaimed.rows.length
     for (const row of pageClaimed.rows) {

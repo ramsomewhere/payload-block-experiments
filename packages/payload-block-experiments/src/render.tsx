@@ -16,6 +16,16 @@ type Loader =
   | { load: (id: ID) => Promise<Experiment | null>; loadMany?: never }
   | { loadMany: (ids: ID[]) => Promise<Experiment[]>; load?: never }
 export type RenderOptions<C> = Loader & {
+  /** Optional, server-only. Use with consented, per-request assignment recording. */
+  assignments?: (
+    rows: {
+      kind: 'block'
+      id: string
+      variant: string
+      tenant?: string | null
+    }[],
+    audience: AudienceContext,
+  ) => Promise<void>
   audience?: AudienceContext
   rows: Row[]
   context: C
@@ -76,6 +86,21 @@ export async function renderLayout<C>(o: RenderOptions<C>) {
       }
     }),
   )
+  if (o.assignments && !o.preview && o.visitor) {
+    const rows = resolved.flatMap(({ doc, selected, row }) =>
+      doc?.state === 'active' && selected && row.id
+        ? [
+            {
+              kind: 'block' as const,
+              id: String(doc.id),
+              variant: selected.id,
+              tenant: doc.tenant,
+            },
+          ]
+        : [],
+    )
+    if (rows.length) await o.assignments(rows, o.audience ?? {})
+  }
   const context = o.preload
     ? await o.preload(
         resolved.flatMap(({ block }) => (block ? [block] : [])),

@@ -15,6 +15,12 @@ export type Options = {
   pages: string
   layout: string
   blocks: Block[]
+  /** Register the schedule queue and editor controls. Run the scheduler from a trusted job. */
+  scheduling?: boolean
+  /** Collect consented assignments and enable optional admin reports. Defaults to off. */
+  advancedStatistics?: boolean
+  /** Only explicitly registered campaign values are retained for segmentation. */
+  statisticsCampaigns?: string[]
   components?: { row: string; panel: string }
   goals: ConversionGoal[]
   scopeOf?(page: Record<string, any>): Scope

@@ -22,6 +22,7 @@
     "typecheck": "tsc --noEmit",
     "seed": "node --import tsx example/seed.ts",
     "test:migration": "node --import tsx tests/migration.ts",
+    "schedules:run": "node --import tsx example/schedule-worker.ts",
     "analytics:flush": "node --import tsx example/worker.ts",
     "test:analytics": "node --import tsx tests/attribution.ts && node --import tsx tests/delivery.ts",
     "build:plugin": "yarn workspace payload-block-experiments build",
@@ -39,7 +40,7 @@
     "react": "19.1.10",
     "react-dom": "19.1.10",
     "sharp": "0.34.3",
-    "payload-block-experiments": "0.2.0"
+    "payload-block-experiments": "0.3.0"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

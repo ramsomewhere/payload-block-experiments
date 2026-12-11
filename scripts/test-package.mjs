@@ -57,6 +57,15 @@ try {
   run(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict'
     for (const path of ${JSON.stringify(server)}) assert.ok(Object.keys(await import(path)).length)
+    for (const [suffix, names] of Object.entries({
+      '': ['runExperimentSchedules'],
+      '/analytics': ['ga4Analytics', 'postHogAnalytics', 'combineAnalytics'],
+      '/goals': ['recordPageBusinessGoal'],
+      '/next': ['collectAssignments'],
+    })) {
+      const entry = await import('payload-block-experiments' + suffix)
+      for (const name of names) assert.equal(typeof entry[name], 'function', name)
+    }
   `])
   if (process.env.KEEP_TESTED_TARBALL === '1') {
     const destination = new URL('artifacts/', root)

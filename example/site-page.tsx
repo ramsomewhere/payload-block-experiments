@@ -6,6 +6,7 @@ import config from '@payload-config'
 import { collection, type Experiment, type Row } from 'payload-block-experiments/core'
 import { PageRunObservation, renderLayout } from 'payload-block-experiments/render'
 import { pseudonym, signPageRunTicket } from 'payload-block-experiments/core'
+import { collectAssignments } from 'payload-block-experiments/next'
 import { Booking, Consent, DemoRequest } from './components'
 
 export type SiteParams = Promise<{ slug?: string[] }>
@@ -105,6 +106,12 @@ export async function SitePage({
         expires: Date.now() + runWindowDays * 24 * 60 * 60_000,
       }, payload.secret)
     : null
+  const audience = h && {
+    device: /Mobile|Android|iPhone/i.test(h.get('user-agent') || '') ? 'mobile' : 'desktop',
+    locale: 'en', campaign: h.get('x-ab-campaign'), pageExperiment,
+  }
+  if (!preview && h && runTicket && process.env.ENABLE_ADVANCED_STATS === '1')
+    await collectAssignments(payload,h,[{kind:'page',id:runID,variant:runVariant,tenant:page.tenant}],audience)
   const content = (
     <main>
       <h1>{page.title}</h1>
@@ -130,14 +137,10 @@ export async function SitePage({
         render: renderer,
         page: page.id,
         visitor: h?.get('x-ab-visitor') || '',
-        audience: h && {
-          device: /Mobile|Android|iPhone/i.test(h.get('user-agent') || '')
-            ? 'mobile'
-            : 'desktop',
-          locale: 'en',
-          campaign: h.get('x-ab-campaign'),
-          pageExperiment,
-        },
+        audience,
+        assignments: h && process.env.ENABLE_ADVANCED_STATS === '1'
+          ? (rows, context) => collectAssignments(payload,h,rows,context)
+          : undefined,
         secret: payload.secret,
         preview,
         endpoint: '/api/block-experiments/observe',

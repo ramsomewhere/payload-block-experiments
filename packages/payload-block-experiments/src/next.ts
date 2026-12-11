@@ -8,6 +8,8 @@ import {
   type Row,
 } from './core.js'
 import { discoverLayout, readLayout } from './layout.js'
+import { collectAssignments } from './advanced-report.js'
+export { collectAssignments } from './advanced-report.js'
 import { renderLayout } from './render.js'
 
 export type PayloadBlockRenderOptions = {
@@ -58,6 +60,11 @@ export async function renderPayloadBlocks(options: PayloadBlockRenderOptions) {
     rows,
     page,
     context: null,
+    assignments: payload.collections?.[
+      'experiment-assignments' as CollectionSlug
+    ]
+      ? (rows, audience) => collectAssignments(payload, headers, rows, audience)
+      : undefined,
     preview,
     visitor: headers.get('x-ab-visitor') || '',
     audience: {

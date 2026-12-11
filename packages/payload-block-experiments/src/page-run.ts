@@ -10,6 +10,8 @@ export type PageRunDefinition = Readonly<{
   id: string
   tenant?: string
   goal: string
+  /** Snapshotted at launch. Runs created before v0.3 only supported clicks. */
+  goalSource?: 'click' | 'business'
   windowDays?: number
   control: string
   variants: readonly PageRunVariant[]
@@ -38,6 +40,7 @@ function nonempty(value: string) {
 /** A run is a new immutable traffic allocation, not a mutable page document. */
 export function startPageRun(definition: PageRunDefinition, now: number): PageRun {
   if (![definition.id, definition.goal, definition.control].every(nonempty) ||
+      (definition.goalSource !== undefined && !['click', 'business'].includes(definition.goalSource)) ||
       (definition.tenant !== undefined && typeof definition.tenant !== 'string') ||
       !Number.isSafeInteger(now) || now < 0 ||
       (definition.windowDays !== undefined && (!Number.isInteger(definition.windowDays) || definition.windowDays < 1 || definition.windowDays > 90)) ||

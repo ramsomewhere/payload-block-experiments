@@ -25,6 +25,18 @@ Open the experiment and click **Refresh results**. **Traffic** shows the configu
 
 The demo goal is **Booking link click**. The click is attributed to the placement containing the link. Each visitor contributes at most one conversion per placement. One conversion from two exposures gives a rate of 50%. A dash means there is no denominator. If the query fails, the panel displays **Results unavailable**.
 
+## Schedule a test
+
+When **Schedule traffic** is available, save your changes, check the displayed time zone and choose the start and optional end. An end pauses traffic and serves the control. Review the results before choosing a winner. **Review required** means a scheduled action could not run. Check whether the test is still active and pause it manually if necessary. See [Scheduling](docs/scheduling.md).
+
+## Decide whether you have enough evidence
+
+Open **Advanced statistics** when your site has enabled it. Use **Sample size and duration** to plan a two-variant test. The calculator does not change traffic. The report counts assigned visitors, including those who never saw the block. Only visitors with a complete conversion window enter the sequential comparison.
+
+**Waiting for more data** means the test needs more assignments or follow-up time. **Review data quality** means you should check tracking and the traffic split before drawing conclusions. **No clear difference yet** can still include a meaningful improvement or loss. Use the daily charts and segments for follow-up questions. Review the [evidence guide](docs/advanced-statistics.md) before releasing a winner.
+
+For full-page runs, choose a click goal for interactions or a server-confirmed goal for outcomes such as a saved form. A click alone cannot complete a server-confirmed goal.
+
 ## Pause, choose a winner or edit one copy
 
 - **Pause** serves the first variant and stops measurement. Resuming restores previous assignments. Content, variant IDs, weights and the goal are fixed after the first activation. Create a new experiment to test changes to them.

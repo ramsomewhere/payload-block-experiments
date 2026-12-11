@@ -75,6 +75,8 @@ export interface Config {
     'page-run-observations': PageRunObservation;
     'block-experiments': BlockExperiment;
     'block-observations': BlockObservation;
+    'experiment-assignments': ExperimentAssignment;
+    'experiment-schedules': ExperimentSchedule;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -90,6 +92,8 @@ export interface Config {
     'page-run-observations': PageRunObservationsSelect<false> | PageRunObservationsSelect<true>;
     'block-experiments': BlockExperimentsSelect<false> | BlockExperimentsSelect<true>;
     'block-observations': BlockObservationsSelect<false> | BlockObservationsSelect<true>;
+    'experiment-assignments': ExperimentAssignmentsSelect<false> | ExperimentAssignmentsSelect<true>;
+    'experiment-schedules': ExperimentSchedulesSelect<false> | ExperimentSchedulesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -362,6 +366,7 @@ export interface PageRunObservation {
   delivery?: string | null;
   retryAt?: string | null;
   destinationIdentity?: string | null;
+  sourceEventID?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -387,6 +392,43 @@ export interface BlockObservation {
    * Optional tenant scope. Leave empty for an explicitly global experiment; host access and placement rules still apply.
    */
   tenant?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "experiment-assignments".
+ */
+export interface ExperimentAssignment {
+  id: number;
+  key: string;
+  target: string;
+  tenant?: string | null;
+  visitor: string;
+  variant: string;
+  device: string;
+  locale: string;
+  campaign: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "experiment-schedules".
+ */
+export interface ExperimentSchedule {
+  id: number;
+  key: string;
+  dueAt?: string | null;
+  details:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -445,6 +487,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'block-observations';
         value: number | BlockObservation;
+      } | null)
+    | ({
+        relationTo: 'experiment-assignments';
+        value: number | ExperimentAssignment;
+      } | null)
+    | ({
+        relationTo: 'experiment-schedules';
+        value: number | ExperimentSchedule;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -634,6 +684,7 @@ export interface PageRunObservationsSelect<T extends boolean = true> {
   delivery?: T;
   retryAt?: T;
   destinationIdentity?: T;
+  sourceEventID?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -717,6 +768,33 @@ export interface BlockObservationsSelect<T extends boolean = true> {
   goal?: T;
   visitor?: T;
   tenant?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "experiment-assignments_select".
+ */
+export interface ExperimentAssignmentsSelect<T extends boolean = true> {
+  key?: T;
+  target?: T;
+  tenant?: T;
+  visitor?: T;
+  variant?: T;
+  device?: T;
+  locale?: T;
+  campaign?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "experiment-schedules_select".
+ */
+export interface ExperimentSchedulesSelect<T extends boolean = true> {
+  key?: T;
+  dueAt?: T;
+  details?: T;
   updatedAt?: T;
   createdAt?: T;
 }

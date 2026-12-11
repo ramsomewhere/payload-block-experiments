@@ -6,6 +6,8 @@ import * as migration_20261202_053314_demo_requests from './20261202_053314_demo
 import * as migration_20261209_000001_page_experiment_runs from './20261209_000001_page_experiment_runs';
 import * as migration_20261210_000001_generic_scopes_and_goals from './20261210_000001_generic_scopes_and_goals';
 
+import * as migration_20261210_000002_scheduling_and_statistics from './20261210_000002_scheduling_and_statistics';
+
 export const migrations = [
   {
     up: migration_20261201_203600_base.up,
@@ -42,4 +44,5 @@ export const migrations = [
     down: migration_20261210_000001_generic_scopes_and_goals.down,
     name: '20261210_000001_generic_scopes_and_goals',
   },
+  { up: migration_20261210_000002_scheduling_and_statistics.up, down: migration_20261210_000002_scheduling_and_statistics.down, name: '20261210_000002_scheduling_and_statistics' },
 ];
