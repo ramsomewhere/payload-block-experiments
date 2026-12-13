@@ -12,7 +12,7 @@
 
 ## Install
 
-Use a Node.js release supported by your Payload version (at least 22), React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.0.tgz`.
+Use a Node.js release supported by your Payload version (at least 22), React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.1.tgz`.
 
 ```sh
 npm install payload-block-experiments

@@ -112,7 +112,7 @@ The optional `pageExperimentRuns(options)` plugin snapshots the published alloca
 
 Install [payload-block-experiments from npm](https://www.npmjs.com/package/payload-block-experiments) in your Payload app.
 
-Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.0.tgz`.
+Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.1.tgz`.
 
 ```sh
 npm install payload-block-experiments
@@ -147,7 +147,7 @@ yarn pack:plugin
 Copy the resulting tarball into your app’s `vendor/` directory and install it from the app root.
 
 ```sh
-yarn add file:./vendor/payload-block-experiments-0.3.0.tgz
+yarn add file:./vendor/payload-block-experiments-0.3.1.tgz
 ```
 
 </details>

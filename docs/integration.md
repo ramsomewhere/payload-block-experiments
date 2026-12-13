@@ -14,7 +14,7 @@ npx payload-block-experiments init
 npx payload-block-experiments doctor
 ```
 
-For local testing before release, install `npm install ./payload-block-experiments-0.3.0.tgz` instead. Keep using pnpm or Yarn if your app already uses it. For example, run `pnpm add payload-block-experiments`, then `pnpm exec payload-block-experiments init`.
+For local testing before release, install `npm install ./payload-block-experiments-0.3.1.tgz` instead. Keep using pnpm or Yarn if your app already uses it. For example, run `pnpm add payload-block-experiments`, then `pnpm exec payload-block-experiments init`.
 
 ### What the installer changes
 

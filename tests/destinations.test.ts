@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import {
   ga4Analytics,
@@ -58,6 +59,9 @@ test('PostHog uses stable UUIDs, an explicit region and checks the individual re
       )
       const headers = new Headers(init?.headers)
       assert.equal(headers.get('Authorization'), 'Bearer test-token')
+      const manifest = new URL('../packages/payload-block-experiments/package.json', import.meta.url)
+      const { name, version } = JSON.parse(readFileSync(manifest, 'utf8'))
+      assert.equal(headers.get('PostHog-Sdk-Info'), name + '/' + version)
       const item = JSON.parse(String(init?.body)).batch[0]
       assert.match(item.uuid, /^[a-f0-9]{8}-[a-f0-9]{4}-7[a-f0-9]{3}-[89ab]/)
       ids.add(item.uuid)

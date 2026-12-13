@@ -120,7 +120,7 @@ export function postHogAnalytics(
         {
           Authorization: 'Bearer ' + options.projectToken,
           'User-Agent': 'payload-block-experiments',
-          'PostHog-Sdk-Info': 'payload-block-experiments/0.3.0',
+          'PostHog-Sdk-Info': 'payload-block-experiments/0.3.1',
           'PostHog-Request-Id': randomUUID(),
           'PostHog-Attempt': '1',
           'PostHog-Request-Timestamp': now,

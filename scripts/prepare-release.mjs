@@ -51,3 +51,11 @@ example.dependencies[name] = version
 writeFileSync(pluginPath, JSON.stringify(plugin, null, 2) + '\n')
 writeFileSync('package.json', JSON.stringify(example, null, 2) + '\n')
 console.log('Preparing ' + name + '@' + version)
+const destinationsPath = 'packages/' + name + '/src/destinations.ts'
+const destinations = readFileSync(destinationsPath, 'utf8')
+const header = /'PostHog-Sdk-Info': 'payload-block-experiments\/[^']+'/
+if (!header.test(destinations)) throw new Error('Missing PostHog SDK identifier')
+writeFileSync(
+  destinationsPath,
+  destinations.replace(header, "'PostHog-Sdk-Info': '" + name + '/' + version + "'"),
+)

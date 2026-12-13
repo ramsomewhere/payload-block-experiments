@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
 - Link to the project website, installation guides, demo and sample size calculator from npm. Update package metadata and document server-side A/B testing workflows.
+- Report the package version in the PostHog SDK header. No migration or configuration change is required for upgrades from 0.3.0.
 
 ## 0.3.0
 
