@@ -18,7 +18,7 @@ Use one experiment for a booking button across several pages. Each visitor sees 
 
 ## How to A/B test a block in Payload CMS
 
-Try this example in the [local demo](docs/integration.md#run-the-demo). The question is whether changing the booking link from “Open bookings” to “Check availability” gets more visitors to click.
+Run the [PostgreSQL and Docker Compose example](example/README.md) with the published npm package, or try the [workspace demo](docs/integration.md#run-the-demo). The question is whether changing the booking link from “Open bookings” to “Check availability” gets more visitors to click.
 
 1. In Payload Admin, open **Main page** and select **Create experiment from this block** on the booking block. Open the experiment.
 2. Keep the original label in A and enter “Check availability” in B. Set each variant to 50% and select **Booking link click** as the goal.

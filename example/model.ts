@@ -12,7 +12,12 @@ import { refID } from 'payload-block-experiments/core'
 import { segmentHTTP } from 'payload-block-experiments/analytics'
 import { articleChanged, experimentChanged, pageChanged } from './site-changes'
 export const blocks: Block[] = [
-  { slug: 'copy', fields: [{ name: 'body', type: 'text', required: true }] },
+  // Keep the storage slugs used by the original demo and its migrations.
+  {
+    slug: 'copy',
+    labels: { singular: 'Hero', plural: 'Heroes' },
+    fields: [{ name: 'body', label: 'Headline', type: 'text', required: true }],
+  },
   {
     slug: 'feature',
     fields: [
@@ -26,6 +31,7 @@ export const blocks: Block[] = [
   },
   {
     slug: 'booking',
+    labels: { singular: 'CTA', plural: 'CTAs' },
     fields: [{ name: 'label', type: 'text', required: true }],
   },
 ]

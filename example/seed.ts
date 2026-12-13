@@ -68,7 +68,7 @@ for (const [slug, title] of [
         tenant: 'north',
         _status: 'published',
         layout: [
-          { blockType: 'copy', body: 'Original content' },
+          { blockType: 'copy', body: slug === 'demo' ? 'Plan a weekend hike' : 'Explore the route' },
           { blockType: 'feature', article: article.id },
           { blockType: 'booking', label: 'Open bookings' },
         ],

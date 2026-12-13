@@ -78,7 +78,7 @@ export async function SitePage({
   const renderer = (b: Row, ctx: typeof context) => {
     switch (b.blockType) {
       case 'copy':
-        return <p>{b.body}</p>
+        return <header><h2>{b.body}</h2></header>
       case 'feature':
         return <article>{b.article?.title}</article>
       case 'booking':
