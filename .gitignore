@@ -1,9 +1,17 @@
 node_modules/
 .next/
-.env
-.env.local
 test-results/
 playwright-report/
 *.tsbuildinfo
 packages/*/dist/
 artifacts/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.log

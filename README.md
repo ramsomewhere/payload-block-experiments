@@ -1,4 +1,6 @@
-# Payload Block Experiments — A/B testing for Payload CMS
+# Payload Block Experiments — A/B testing plugin for Payload CMS
+
+[Website](https://ramsomewhere.github.io/payload-block-experiments-site/) · [Installation](https://ramsomewhere.github.io/payload-block-experiments-site/install/) · [Developer guides](https://ramsomewhere.github.io/payload-block-experiments-site/guides/) · [Sample size calculator](https://ramsomewhere.github.io/payload-block-experiments-site/calculator/)
 
 [![npm version](https://img.shields.io/npm/v/payload-block-experiments)](https://www.npmjs.com/package/payload-block-experiments)
 
@@ -8,9 +10,9 @@ Use one experiment for a booking button across several pages. Each visitor sees 
 
 <a id="demo"></a>
 
-**Watch the demo (1:24)** — Turn a booking button into an A/B test, compare variants on desktop and mobile, and release a winner across two pages. Automated browser sessions generated the demo results.
+**[Watch the demo (1:24)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/)** — Turn a booking button into an A/B test, compare variants on desktop and mobile, and release a winner across two pages. Automated browser sessions generated the demo results.
 
-https://github.com/user-attachments/assets/8480bf19-821e-4a82-ac37-8659be9d7f17
+[![Watch the Payload CMS A/B test demo with captions and transcript](https://ramsomewhere.github.io/payload-block-experiments-site/assets/demo-poster.webp)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/)
 
 [Installation](#installation) · [Integration guide](docs/integration.md) · [Editor guide](EDITOR-GUIDE.md) · [Package API](packages/payload-block-experiments/README.md) · [Changelog](packages/payload-block-experiments/CHANGELOG.md)
 
@@ -44,6 +46,18 @@ This goal counts clicks. To measure completed bookings, [record a business goal]
 | A different layout or a complete landing page | [Page variants and experiment runs](docs/page-experiment-runs.md) | Clicks or confirmed outcomes, visitor conversion rates and lift for each page variant |
 
 Both modes use your own database. You can run multiple block tests on one page and [keep their audiences separate](EDITOR-GUIDE.md#target-an-audience). External analytics services and multi-tenancy are optional.
+
+## How to implement A/B testing in Payload CMS
+
+Start with the [installation guide](https://ramsomewhere.github.io/payload-block-experiments-site/install/). The MIT-licensed plugin runs in your application. You can measure conversions without a third-party service.
+
+| If you need to… | Follow this example |
+| --- | --- |
+| Serve a variant from a React Server Component | [Next.js App Router and cache behavior](https://ramsomewhere.github.io/payload-block-experiments-site/guides/nextjs-app-router/) |
+| Use your existing database | [PostgreSQL migrations and MongoDB replica sets](https://ramsomewhere.github.io/payload-block-experiments-site/guides/self-hosted/) |
+| Test a new landing page under the original URL | [Full-page split testing](https://ramsomewhere.github.io/payload-block-experiments-site/guides/page-testing/) |
+| Track a CTA click or a completed booking | [Conversion goals and attribution](https://ramsomewhere.github.io/payload-block-experiments-site/guides/conversions/) |
+| Forward events to your analytics stack | [GA4 and PostHog worker setup](https://ramsomewhere.github.io/payload-block-experiments-site/guides/analytics/) |
 
 ## Optional controls in 0.3.0
 

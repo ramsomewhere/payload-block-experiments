@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Link to the project website, installation guides, demo and sample size calculator from npm. Update package metadata and document server-side A/B testing workflows.
+
 ## 0.3.0
 
 - Schedule block and page traffic with an optional worker. A scheduled end pauses traffic for editorial review.

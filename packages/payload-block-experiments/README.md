@@ -1,12 +1,18 @@
-# Payload Block Experiments — A/B testing for Payload CMS
+# Payload Block Experiments — A/B testing plugin for Payload CMS
 
 `payload-block-experiments` is a self-hosted A/B testing plugin for Payload CMS 3 and the Next.js App Router. Editors can split test an existing block, compare variants on desktop and mobile, and roll out a winner across linked pages. Results stay in your PostgreSQL or MongoDB database unless you configure external analytics.
 
-[Watch the 84-second demo](https://github.com/ramsomewhere/payload-block-experiments#demo) · [Test a booking link](https://github.com/ramsomewhere/payload-block-experiments#how-to-ab-test-a-block-in-payload-cms) · [Integration guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md)
+[Website](https://ramsomewhere.github.io/payload-block-experiments-site/) · [Watch the 84-second demo](https://ramsomewhere.github.io/payload-block-experiments-site/demo/) · [Sample size calculator](https://ramsomewhere.github.io/payload-block-experiments-site/calculator/) · [Test a booking link](https://github.com/ramsomewhere/payload-block-experiments#how-to-ab-test-a-block-in-payload-cms) · [Integration guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md)
+
+## Choose your first experiment
+
+- [A/B test one CTA across pages](https://ramsomewhere.github.io/payload-block-experiments-site/guides/block-testing/). Keep the same variant for each visitor and compare clicks by placement.
+- [Compare complete landing pages](https://ramsomewhere.github.io/payload-block-experiments-site/guides/page-testing/). Enable page variants and runs to measure the effect of a different layout.
+- [Track a confirmed conversion](https://ramsomewhere.github.io/payload-block-experiments-site/guides/conversions/). Record an outcome on the server and optionally [forward events to GA4 or PostHog](https://ramsomewhere.github.io/payload-block-experiments-site/guides/analytics/).
 
 ## Install
 
-Use Node.js 22+, React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.0.tgz`.
+Use a Node.js release supported by your Payload version (at least 22), React 19 and a TypeScript Payload 3 project with drafts enabled. From the app root, run the following commands with version 0.2.0 or later. For an unreleased build, replace the install command with `npm install ./payload-block-experiments-0.3.0.tgz`.
 
 ```sh
 npm install payload-block-experiments
@@ -17,6 +23,8 @@ npx payload-block-experiments doctor
 **Official Website template** — `init` shows a file list before writing. It registers the plugin, reuses your blocks, connects the server renderer, adds a **Link clicked** goal to CMS links and generates the admin import map and types with your local Payload CLI. The homepage and slug route become dynamic. Existing proxy or middleware code stays intact and needs manual composition.
 
 **Before measuring** — connect your consent manager to the `ab-consent=yes` cookie and dispatch `window.dispatchEvent(new Event('ab-consent-change'))` on opt-in. Review editor permissions. MongoDB requires a replica set with transactions. For PostgreSQL, generate and review your app's migration before deploying. The installer never runs migrations.
+
+[Next.js App Router example](https://ramsomewhere.github.io/payload-block-experiments-site/guides/nextjs-app-router/) · [Self-hosting with PostgreSQL or MongoDB](https://ramsomewhere.github.io/payload-block-experiments-site/guides/self-hosted/)
 
 **Custom app** — preview changes with `init --dry-run`. Use `init --manual --pages articles --layout content.sections` for your own renderer. The plugin discovers the blocks field inside tabs, groups, rows and collapsibles. The dashboard in Payload Admin lists tests by status, with links to results.
 

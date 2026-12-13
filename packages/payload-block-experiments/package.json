@@ -1,7 +1,7 @@
 {
   "name": "payload-block-experiments",
   "version": "0.3.0",
-  "description": "A/B testing plugin for Payload CMS and Next.js. Test blocks or pages, track conversions and compare variants in Payload Admin with MongoDB or PostgreSQL.",
+  "description": "Self-hosted A/B testing plugin for Payload CMS and Next.js. Split test reusable blocks or full pages and track conversions in PostgreSQL or MongoDB.",
   "license": "MIT",
   "publishConfig": {
     "access": "public",
@@ -12,7 +12,7 @@
     "url": "git+https://github.com/ramsomewhere/payload-block-experiments.git",
     "directory": "packages/payload-block-experiments"
   },
-  "homepage": "https://github.com/ramsomewhere/payload-block-experiments#readme",
+  "homepage": "https://ramsomewhere.github.io/payload-block-experiments-site/",
   "bugs": {
     "url": "https://github.com/ramsomewhere/payload-block-experiments/issues"
   },
@@ -21,18 +21,23 @@
     "payloadcms",
     "payload-cms",
     "payload-plugin",
+    "payload-cms-plugin",
     "ab-testing",
     "a/b testing",
-    "ab testing",
     "split-testing",
     "experimentation",
     "block-experiments",
+    "content-experimentation",
     "conversion-tracking",
-    "analytics",
     "self-hosted",
     "nextjs",
+    "app-router",
+    "react",
+    "server-side",
     "postgresql",
-    "mongodb"
+    "mongodb",
+    "ga4",
+    "posthog"
   ],
   "type": "module",
   "main": "./dist/index.js",
@@ -116,5 +121,6 @@
     "@payloadcms/db-mongodb": {
       "optional": true
     }
-  }
+  },
+  "author": "ramsomewhere (https://github.com/ramsomewhere)"
 }

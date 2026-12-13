@@ -19,6 +19,7 @@ try {
   assert.ok(archive.files.includes('bin/cli.mjs'))
   assert.ok(archive.files.includes('LICENSE'), 'The archive must include the MIT license')
   for (const file of archive.files) {
+    assert.doesNotMatch(file, /(?:\.map$|(?:^|\/)\.env(?:\.|$)|\.(?:pem|key|p12)$)/i, 'Private or debug file in archive')
     assert.match(file, /^(bin\/(cli|config|scaffold)\.mjs$|dist\/|package\.json$|README\.md$|CHANGELOG\.md$|LICENSE$)/, 'Unexpected file in archive')
   }
   assert.ok(archive.files.includes('dist/admin.css'))
