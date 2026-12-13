@@ -2,7 +2,7 @@
 
 `payload-block-experiments` is a self-hosted A/B testing plugin for Payload CMS 3 and the Next.js App Router. Editors can split test an existing block, compare variants on desktop and mobile, and roll out a winner across linked pages. Results stay in your PostgreSQL or MongoDB database unless you configure external analytics.
 
-[Website](https://ramsomewhere.github.io/payload-block-experiments-site/) · [Watch the 84-second demo](https://ramsomewhere.github.io/payload-block-experiments-site/demo/) · [Sample size calculator](https://ramsomewhere.github.io/payload-block-experiments-site/calculator/) · [Test a booking link](https://github.com/ramsomewhere/payload-block-experiments#how-to-ab-test-a-block-in-payload-cms) · [Integration guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md)
+[Website](https://ramsomewhere.github.io/payload-block-experiments-site/) · [Watch the 32-second demo](https://ramsomewhere.github.io/payload-block-experiments-site/demo/) · [Developer tutorial (7:08)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/tutorial/) · [Sample size calculator](https://ramsomewhere.github.io/payload-block-experiments-site/calculator/) · [Test a booking link](https://github.com/ramsomewhere/payload-block-experiments#how-to-ab-test-a-block-in-payload-cms) · [Integration guide](https://github.com/ramsomewhere/payload-block-experiments/blob/main/docs/integration.md)
 
 ## Choose your first experiment
 

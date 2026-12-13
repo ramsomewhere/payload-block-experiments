@@ -10,9 +10,11 @@ Use one experiment for a booking button across several pages. Each visitor sees 
 
 <a id="demo"></a>
 
-**[Watch the demo (1:24)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/)** — Turn a booking button into an A/B test, compare variants on desktop and mobile, and release a winner across two pages. Automated browser sessions generated the demo results.
+**[Watch the 32-second demo](https://ramsomewhere.github.io/payload-block-experiments-site/demo/)** · [Editor walkthrough (1:28)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/walkthrough/) · [Developer tutorial (7:08)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/tutorial/)
 
-[![Watch the Payload CMS A/B test demo with captions and transcript](https://ramsomewhere.github.io/payload-block-experiments-site/assets/demo-poster.webp)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/)
+Test “Learn more” against “See tour dates” on two pages. Follow the same visitor across both pages, check the click count and publish one label. All sessions are synthetic. Only the tutorial has sound.
+
+[![Compare two booking links in a Payload CMS A/B test](https://ramsomewhere.github.io/payload-block-experiments-site/assets/short-poster.webp)](https://ramsomewhere.github.io/payload-block-experiments-site/demo/)
 
 [Installation](#installation) · [Integration guide](docs/integration.md) · [Editor guide](EDITOR-GUIDE.md) · [Package API](packages/payload-block-experiments/README.md) · [Changelog](packages/payload-block-experiments/CHANGELOG.md)
 
