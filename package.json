@@ -16,7 +16,7 @@
     "generate:importmap": "payload generate:importmap",
     "migrate:create": "payload migrate:create",
     "migrate": "payload migrate",
-    "test": "node --import tsx --test tests/*.test.ts tests/cli.test.mjs",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
     "test:website": "node scripts/test-website.mjs",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
